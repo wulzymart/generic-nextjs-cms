@@ -103,9 +103,11 @@ export const admin = customAccessControl.newRole({
 export const editor = customAccessControl.newRole({
   post,
   gallery,
+  category: ["read", "list"]
 });
 
 export const author = customAccessControl.newRole({
   post: ["read", "create", "list-own", "update-own", "delete-own"],
   gallery: ["read", "create", "list-own", "update-own", "delete-own"],
+  category: ["read", "list"]
 });

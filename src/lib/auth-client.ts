@@ -45,12 +45,12 @@ export async function hasPermissionClient(
   try {
     const check = await admin.hasPermission({
       userId,
-      permission: { [entity]: [permission] },
+      permission: { [entity]: Array.isArray(permission) ? permission : [permission] },
     });
     if (check.error) {
       console.error(check.error);
       return false;
-    }
+    } 
     return check.data.success;
   } catch (error) {
     console.error(error);
@@ -67,7 +67,7 @@ export async function hasMultiEntityPermissionClient(
   try {
     const permissionsObject: Map<Entity, string | string[]> = new Map();
     for (const permission of permissions) {
-      permissionsObject.set(permission.entity, permission.permission);
+      permissionsObject.set(permission.entity, Array.isArray(permission.permission) ? permission.permission : [permission.permission]);
     }
     const check = await admin.hasPermission({
       userId,

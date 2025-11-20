@@ -29,6 +29,7 @@ import { type NavGroup, type NavMainItem } from "@/navigation/sidebar/sidebar-it
 
 interface NavMainProps {
   readonly items: readonly NavGroup[];
+  readonly permissions?: { canViewPosts: boolean; canViewCategories: boolean };
 }
 
 const IsComingSoon = () => (
@@ -141,9 +142,18 @@ const NavItemCollapsed = ({
   );
 };
 
-export function NavMain({ items }: NavMainProps) {
+export function NavMain({ items, permissions }: NavMainProps) {
   const path = usePathname();
   const { state, isMobile } = useSidebar();
+
+  const filteredItems = items.map(group => ({
+    ...group,
+    items: group.items.filter(item => {
+      if (item.title === "Posts" && !permissions?.canViewPosts) return false;
+      if (item.title === "Categories" && !permissions?.canViewCategories) return false;
+      return true;
+    })
+  })).filter(group => group.items.length > 0);
 
   const isItemActive = (url: string, subItems?: NavMainItem["subItems"]) => {
     if (subItems?.length) {
@@ -181,7 +191,7 @@ export function NavMain({ items }: NavMainProps) {
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
-      {items.map((group) => (
+      {filteredItems.map((group) => (
         <SidebarGroup key={group.id}>
           {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
           <SidebarGroupContent className="flex flex-col gap-2">

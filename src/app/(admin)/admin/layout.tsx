@@ -27,7 +27,7 @@ import { AccountSwitcher } from "./_components/sidebar/account-switcher";
 import { LayoutControls } from "./_components/sidebar/layout-controls";
 import { SearchDialog } from "./_components/sidebar/search-dialog";
 import { ThemeSwitcher } from "./_components/sidebar/theme-switcher";
-import { auth } from "@/lib/auth";
+import { auth, hasPermissionAdmin } from "@/lib/auth";
 import { headers } from "next/headers";
 
 export default async function Layout({
@@ -67,9 +67,17 @@ export default async function Layout({
     navbarStyle,
   };
 
+  const canListAll = await hasPermissionAdmin(session.user.id, "post", "list-all");
+  const canListOwn = await hasPermissionAdmin(session.user.id, "post", "list-own");
+  const canListCategories = await hasPermissionAdmin(session.user.id, "category", "list");
+  const permissions = { 
+    canViewPosts: canListAll || canListOwn,
+    canViewCategories: canListCategories
+  };
+
   return (
     <SidebarProvider defaultOpen={defaultOpen}>
-      <AppSidebar variant={sidebarVariant} collapsible={sidebarCollapsible} />
+      <AppSidebar variant={sidebarVariant} collapsible={sidebarCollapsible} permissions={permissions} />
       <SidebarInset
         data-content-layout={contentLayout}
         className={cn(

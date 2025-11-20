@@ -45,7 +45,7 @@ export async function hasPermissionAdmin(
     const check = await auth.api.userHasPermission({
       body: {
         userId,
-        permission: { [entity]: permission },
+        permission: { [entity]: Array.isArray(permission) ? permission : [permission] },
       },
     });
     if (check.error) {
@@ -69,7 +69,7 @@ export async function hasPermissionsAdmin(
   try {
     const permissionsObject: Map<Entity, string | string[]> = new Map();
     for (const permission of permissions) {
-      permissionsObject.set(permission.entity, permission.permission);
+      permissionsObject.set(permission.entity, Array.isArray(permission.permission) ? permission.permission : [permission.permission]);
     }
     const check = await auth.api.userHasPermission({
       body: {

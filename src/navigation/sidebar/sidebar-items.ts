@@ -64,10 +64,16 @@ export const sidebarItems: NavGroup[] = [
     label: "Content",
     items: [
       {
-        title: "Articles",
-        url: "/admin/coming-soon",
+        title: "Posts",
+        url: "/admin/posts",
         icon: Pen,
-        comingSoon: true,
+        comingSoon: false,
+      },
+      {
+        title: "Categories",
+        url: "/admin/categories",
+        icon: Folder,
+        comingSoon: false,
       },
       {
         title: "Events",
@@ -102,7 +108,7 @@ export const sidebarItems: NavGroup[] = [
     ],
   },
   {
-    id: 3,
+    id: 4,
     label: "Misc",
     items: [
       {
