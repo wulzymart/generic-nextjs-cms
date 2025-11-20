@@ -57,6 +57,20 @@
       "when": 1763665023122,
       "tag": "0007_broad_lord_tyger",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1763673452693,
+      "tag": "0008_good_prism",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1763673968543,
+      "tag": "0009_parallel_wiccan",
+      "breakpoints": true
     }
   ]
 }

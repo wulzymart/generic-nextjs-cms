@@ -22,6 +22,12 @@ import {
   type ContentLayout,
   type NavbarStyle,
 } from "@/types/preferences/layout";
+import {
+  THEME_MODE_VALUES,
+  THEME_PRESET_VALUES,
+  type ThemeMode,
+  type ThemePreset,
+} from "@/types/preferences/theme";
 
 import { AccountSwitcher } from "./_components/sidebar/account-switcher";
 import { LayoutControls } from "./_components/sidebar/layout-controls";
@@ -29,6 +35,7 @@ import { SearchDialog } from "./_components/sidebar/search-dialog";
 import { ThemeSwitcher } from "./_components/sidebar/theme-switcher";
 import { auth, hasPermissionAdmin } from "@/lib/auth";
 import { headers } from "next/headers";
+import { PreferencesStoreProvider } from "@/stores/preferences/preferences-provider";
 
 export default async function Layout({
   children,
@@ -40,25 +47,33 @@ export default async function Layout({
   const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
 
-  const [sidebarVariant, sidebarCollapsible, contentLayout, navbarStyle] =
-    await Promise.all([
-      getPreference<SidebarVariant>(
-        "sidebar_variant",
-        SIDEBAR_VARIANT_VALUES,
-        "inset"
-      ),
-      getPreference<SidebarCollapsible>(
-        "sidebar_collapsible",
-        SIDEBAR_COLLAPSIBLE_VALUES,
-        "icon"
-      ),
-      getPreference<ContentLayout>(
-        "content_layout",
-        CONTENT_LAYOUT_VALUES,
-        "centered"
-      ),
-      getPreference<NavbarStyle>("navbar_style", NAVBAR_STYLE_VALUES, "scroll"),
-    ]);
+  const [
+    sidebarVariant,
+    sidebarCollapsible,
+    contentLayout,
+    navbarStyle,
+    themeMode,
+    themePreset,
+  ] = await Promise.all([
+    getPreference<SidebarVariant>(
+      "sidebar_variant",
+      SIDEBAR_VARIANT_VALUES,
+      "inset"
+    ),
+    getPreference<SidebarCollapsible>(
+      "sidebar_collapsible",
+      SIDEBAR_COLLAPSIBLE_VALUES,
+      "icon"
+    ),
+    getPreference<ContentLayout>(
+      "content_layout",
+      CONTENT_LAYOUT_VALUES,
+      "centered"
+    ),
+    getPreference<NavbarStyle>("navbar_style", NAVBAR_STYLE_VALUES, "scroll"),
+    getPreference<ThemeMode>("theme_mode", THEME_MODE_VALUES, "light"),
+    getPreference<ThemePreset>("theme_preset", THEME_PRESET_VALUES, "default"),
+  ]);
 
   const layoutPreferences = {
     contentLayout,
@@ -76,43 +91,45 @@ export default async function Layout({
   };
 
   return (
-    <SidebarProvider defaultOpen={defaultOpen}>
-      <AppSidebar variant={sidebarVariant} collapsible={sidebarCollapsible} permissions={permissions} />
-      <SidebarInset
-        data-content-layout={contentLayout}
-        className={cn(
-          "data-[content-layout=centered]:!mx-auto data-[content-layout=centered]:max-w-screen-2xl",
-          // Adds right margin for inset sidebar in centered layout up to 113rem.
-          // On wider screens with collapsed sidebar, removes margin and sets margin auto for alignment.
-          "max-[113rem]:peer-data-[variant=inset]:!mr-2 min-[101rem]:peer-data-[variant=inset]:peer-data-[state=collapsed]:!mr-auto"
-        )}
-      >
-        <header
-          data-navbar-style={navbarStyle}
+    <PreferencesStoreProvider themeMode={themeMode} themePreset={themePreset}>
+      <SidebarProvider defaultOpen={defaultOpen}>
+        <AppSidebar variant={sidebarVariant} collapsible={sidebarCollapsible} permissions={permissions} />
+        <SidebarInset
+          data-content-layout={contentLayout}
           className={cn(
-            "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
-            // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
-            "data-[navbar-style=sticky]:bg-background/50 data-[navbar-style=sticky]:sticky data-[navbar-style=sticky]:top-0 data-[navbar-style=sticky]:z-50 data-[navbar-style=sticky]:overflow-hidden data-[navbar-style=sticky]:rounded-t-[inherit] data-[navbar-style=sticky]:backdrop-blur-md"
+            "data-[content-layout=centered]:!mx-auto data-[content-layout=centered]:max-w-screen-2xl",
+            // Adds right margin for inset sidebar in centered layout up to 113rem.
+            // On wider screens with collapsed sidebar, removes margin and sets margin auto for alignment.
+            "max-[113rem]:peer-data-[variant=inset]:!mr-2 min-[101rem]:peer-data-[variant=inset]:peer-data-[state=collapsed]:!mr-auto"
           )}
         >
-          <div className="flex w-full items-center justify-between px-4 lg:px-6">
-            <div className="flex items-center gap-1 lg:gap-2">
-              <SidebarTrigger className="-ml-1" />
-              <Separator
-                orientation="vertical"
-                className="mx-2 data-[orientation=vertical]:h-4"
-              />
-              <SearchDialog />
+          <header
+            data-navbar-style={navbarStyle}
+            className={cn(
+              "flex h-12 shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12",
+              // Handle sticky navbar style with conditional classes so blur, background, z-index, and rounded corners remain consistent across all SidebarVariant layouts.
+              "data-[navbar-style=sticky]:bg-background/50 data-[navbar-style=sticky]:sticky data-[navbar-style=sticky]:top-0 data-[navbar-style=sticky]:z-50 data-[navbar-style=sticky]:overflow-hidden data-[navbar-style=sticky]:rounded-t-[inherit] data-[navbar-style=sticky]:backdrop-blur-md"
+            )}
+          >
+            <div className="flex w-full items-center justify-between px-4 lg:px-6">
+              <div className="flex items-center gap-1 lg:gap-2">
+                <SidebarTrigger className="-ml-1" />
+                <Separator
+                  orientation="vertical"
+                  className="mx-2 data-[orientation=vertical]:h-4"
+                />
+                <SearchDialog />
+              </div>
+              <div className="flex items-center gap-2">
+                <LayoutControls {...layoutPreferences} />
+                <ThemeSwitcher />
+                <AccountSwitcher />
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <LayoutControls {...layoutPreferences} />
-              <ThemeSwitcher />
-              <AccountSwitcher />
-            </div>
-          </div>
-        </header>
-        <div className="h-full p-4 md:p-6">{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+          </header>
+          <div className="h-full p-4 md:p-6">{children}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </PreferencesStoreProvider>
   );
 }

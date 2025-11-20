@@ -27,6 +27,14 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 interface ArticleTableProps {
   data: Article[];
   columns: ColumnDef<Article>[];
@@ -34,9 +42,23 @@ interface ArticleTableProps {
   pageCount?: number;
   page?: number;
   total?: number;
+  categories?: { id: string; name: string }[];
+  initialFilters?: {
+    categoryId?: string;
+    status?: string;
+    workflowState?: string;
+  };
 }
 
-export function ArticleTable({ data, columns, canCreate, pageCount = 1, page = 1 }: ArticleTableProps) {
+export function ArticleTable({ 
+  data, 
+  columns, 
+  canCreate, 
+  pageCount = 1, 
+  page = 1,
+  categories = [],
+  initialFilters
+}: ArticleTableProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -66,7 +88,7 @@ export function ArticleTable({ data, columns, canCreate, pageCount = 1, page = 1
       const newSearchParams = new URLSearchParams(searchParams?.toString());
 
       for (const [key, value] of Object.entries(params)) {
-        if (value === null) {
+        if (value === null || value === "all") {
           newSearchParams.delete(key);
         } else {
           newSearchParams.set(key, String(value));
@@ -77,6 +99,13 @@ export function ArticleTable({ data, columns, canCreate, pageCount = 1, page = 1
     },
     [searchParams]
   );
+
+  const handleFilterChange = (key: string, value: string) => {
+    router.push(`?${createQueryString({
+      [key]: value,
+      page: 1, // Reset to page 1 on filter change
+    })}`);
+  };
 
   React.useEffect(() => {
     // Only push if the state differs from the prop (to avoid infinite loops or double pushes)
@@ -116,8 +145,8 @@ export function ArticleTable({ data, columns, canCreate, pageCount = 1, page = 1
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex flex-1 items-center space-x-2">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-1 flex-col gap-2 md:flex-row md:items-center">
           <Input
             placeholder="Filter titles..."
             value={(table.getColumn("title")?.getFilterValue() as string) ?? ""}
@@ -126,7 +155,50 @@ export function ArticleTable({ data, columns, canCreate, pageCount = 1, page = 1
             }
             className="h-8 w-[150px] lg:w-[250px]"
           />
-          {/* TODO: Add status filter */}
+          <Select
+            value={initialFilters?.categoryId || "all"}
+            onValueChange={(value) => handleFilterChange("categoryId", value)}
+          >
+            <SelectTrigger className="h-8 w-[150px]">
+              <SelectValue placeholder="Category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Categories</SelectItem>
+              {categories.map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  {category.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={initialFilters?.status || "all"}
+            onValueChange={(value) => handleFilterChange("status", value)}
+          >
+            <SelectTrigger className="h-8 w-[150px]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="DRAFT">Draft</SelectItem>
+              <SelectItem value="PUBLISHED">Published</SelectItem>
+              <SelectItem value="SCHEDULED">Scheduled</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select
+            value={initialFilters?.workflowState || "all"}
+            onValueChange={(value) => handleFilterChange("workflowState", value)}
+          >
+            <SelectTrigger className="h-8 w-[150px]">
+              <SelectValue placeholder="Workflow" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Workflows</SelectItem>
+              <SelectItem value="DRAFT">Draft</SelectItem>
+              <SelectItem value="IN_REVIEW">In Review</SelectItem>
+              <SelectItem value="READY_FOR_PUBLISH">Ready to Publish</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex items-center space-x-2">
            {canCreate && (

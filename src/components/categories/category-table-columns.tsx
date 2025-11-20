@@ -20,7 +20,6 @@ export type Category = {
   id: string;
   name: string;
   slug: string;
-  type: "ARTICLE" | "GALLERY";
   description: string | null;
   createdAt: Date;
 };
@@ -33,14 +32,6 @@ export const columns: ColumnDef<Category>[] = [
   {
     accessorKey: "slug",
     header: "Slug",
-  },
-  {
-    accessorKey: "type",
-    header: "Type",
-    cell: ({ row }) => {
-      const type = row.getValue("type") as string;
-      return <Badge variant="outline">{type}</Badge>;
-    },
   },
   {
     accessorKey: "description",

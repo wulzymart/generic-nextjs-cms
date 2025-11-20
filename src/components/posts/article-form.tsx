@@ -27,7 +27,26 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { createArticle, updateArticle } from "@/server/actions/articles";
-import { Loader2 } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Badge } from "@/components/ui/badge";
+
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
+import { CalendarIcon } from "lucide-react";
 
 const formSchema = z.object({
   title: z.string().min(2, {
@@ -40,14 +59,13 @@ const formSchema = z.object({
     message: "Content must be at least 10 characters.",
   }),
   excerpt: z.string().optional(),
-  categoryId: z.string().uuid({
-    message: "Please select a category.",
-  }),
+  categoryIds: z.array(z.string()),
   featuredImage: z.string().optional(),
   seoTitle: z.string().optional(),
   seoDescription: z.string().optional(),
   seoKeywords: z.string().optional(),
   ogImage: z.string().optional(),
+  scheduledAt: z.date().optional(),
 });
 
 interface ArticleFormProps {
@@ -68,12 +86,13 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
       slug: initialData?.slug || "",
       content: initialData?.content || "",
       excerpt: initialData?.excerpt || "",
-      categoryId: initialData?.categoryId || "",
+      categoryIds: initialData?.categories?.map((c) => c.category.id) || [],
       featuredImage: initialData?.featuredImage || "",
       seoTitle: initialData?.seoTitle || "",
       seoDescription: initialData?.seoDescription || "",
       seoKeywords: initialData?.seoKeywords?.join(", ") || "",
       ogImage: initialData?.ogImage || "",
+      scheduledAt: initialData?.scheduledAt ? new Date(initialData.scheduledAt) : undefined,
     },
   });
 
@@ -115,7 +134,7 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
               name="title"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Title</FormLabel>
+                  <FormLabel>Title <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <Input placeholder="Article title" {...field} onChange={(e) => {
                       field.onChange(e);
@@ -131,7 +150,7 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
               name="slug"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Slug</FormLabel>
+                  <FormLabel>Slug <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <Input placeholder="article-slug" {...field} />
                   </FormControl>
@@ -147,7 +166,7 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
               name="content"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Content</FormLabel>
+                  <FormLabel>Content <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="Write your article content here..."
@@ -204,7 +223,62 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
                       )}
                       Save Draft
                     </Button>
-                    {/* TODO: Add Schedule button with date picker */}
+                    
+                    <div className="pt-4 border-t mt-2">
+                      <FormField
+                        control={form.control}
+                        name="scheduledAt"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-col">
+                            <FormLabel>Schedule Publish</FormLabel>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <FormControl>
+                                  <Button
+                                    variant={"outline"}
+                                    className={cn(
+                                      "w-full pl-3 text-left font-normal",
+                                      !field.value && "text-muted-foreground"
+                                    )}
+                                  >
+                                    {field.value ? (
+                                      format(field.value, "PPP")
+                                    ) : (
+                                      <span>Pick a date</span>
+                                    )}
+                                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                  </Button>
+                                </FormControl>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <Calendar
+                                  mode="single"
+                                  selected={field.value}
+                                  onSelect={field.onChange}
+                                  disabled={(date) =>
+                                    date < new Date()
+                                  }
+                                  initialFocus
+                                />
+                              </PopoverContent>
+                            </Popover>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        className="w-full mt-2"
+                        onClick={() => setAction("SCHEDULE")}
+                        disabled={isLoading || !form.getValues("scheduledAt")}
+                      >
+                        {isLoading && action === "SCHEDULE" && (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        )}
+                        Schedule
+                      </Button>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -237,27 +311,102 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
             <div className="rounded-lg border p-4 space-y-4">
               <FormField
                 control={form.control}
-                name="categoryId"
+                name="categoryIds"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {categories.map((category) => (
-                          <SelectItem key={category.id} value={category.id}>
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Categories <span className="text-destructive">*</span></FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            className={cn(
+                              "w-full justify-between",
+                              !field.value?.length && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value?.length > 0
+                              ? `${field.value.length} selected`
+                              : "Select categories"}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-[200px] p-0">
+                        <Command>
+                          <CommandInput placeholder="Search category..." />
+                          <CommandList>
+                            <CommandEmpty>No category found.</CommandEmpty>
+                            <CommandGroup>
+                              {categories.map((category) => (
+                                <CommandItem
+                                  value={category.name}
+                                  key={category.id}
+                                  onSelect={() => {
+                                    const current = field.value || [];
+                                    const isSelected = current.includes(category.id);
+                                    if (isSelected) {
+                                      form.setValue(
+                                        "categoryIds",
+                                        current.filter((id) => id !== category.id)
+                                      );
+                                    } else {
+                                      form.setValue("categoryIds", [...current, category.id]);
+                                    }
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      field.value?.includes(category.id)
+                                        ? "opacity-100"
+                                        : "opacity-0"
+                                    )}
+                                  />
+                                  {category.name}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {field.value?.map((catId) => {
+                        const category = categories.find((c) => c.id === catId);
+                        return category ? (
+                          <Badge key={catId} variant="secondary" className="mr-1">
                             {category.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                            <button
+                              className="ml-1 ring-offset-background rounded-full outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  const current = field.value || [];
+                                  form.setValue(
+                                    "categoryIds",
+                                    current.filter((id) => id !== catId)
+                                  );
+                                }
+                              }}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }}
+                              onClick={() => {
+                                const current = field.value || [];
+                                form.setValue(
+                                  "categoryIds",
+                                  current.filter((id) => id !== catId)
+                                );
+                              }}
+                            >
+                              <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                            </button>
+                          </Badge>
+                        ) : null;
+                      })}
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}

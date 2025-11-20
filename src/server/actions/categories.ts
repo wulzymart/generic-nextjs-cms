@@ -2,11 +2,11 @@
 
 import { db } from "@/db";
 import { categories } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 import { auth, hasPermissionAdmin } from "@/lib/auth";
 import { headers } from "next/headers";
 
-export async function getCategories(type?: "ARTICLE" | "GALLERY") {
+export async function getCategories() {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -20,11 +20,8 @@ export async function getCategories(type?: "ARTICLE" | "GALLERY") {
     throw new Error("Forbidden");
   }
 
-  const whereClause = type ? eq(categories.type, type) : undefined;
-
   const data = await db.query.categories.findMany({
-    where: whereClause,
-    orderBy: [desc(categories.createdAt)],
+    orderBy: [asc(categories.name)],
   });
   return data;
 }
@@ -50,6 +47,8 @@ export async function getCategory(id: string) {
   return category;
 }
 
+import { revalidatePath } from "next/cache";
+
 export async function createCategory(data: any) {
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -69,11 +68,11 @@ export async function createCategory(data: any) {
     .values({
       name: data.name,
       slug: data.slug,
-      type: data.type,
       description: data.description,
     })
     .returning();
 
+  revalidatePath("/admin/categories");
   return newCategory;
 }
 
@@ -96,13 +95,13 @@ export async function updateCategory(id: string, data: any) {
     .set({
       name: data.name,
       slug: data.slug,
-      type: data.type,
       description: data.description,
       updatedAt: new Date(),
     })
     .where(eq(categories.id, id))
     .returning();
 
+  revalidatePath("/admin/categories");
   return updatedCategory;
 }
 
@@ -121,5 +120,6 @@ export async function deleteCategory(id: string) {
   }
 
   await db.delete(categories).where(eq(categories.id, id));
+  revalidatePath("/admin/categories");
   return { success: true };
 }

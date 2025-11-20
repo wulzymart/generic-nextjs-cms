@@ -20,7 +20,7 @@ export default async function NewPostPage() {
   }
 
   const canPublish = await hasPermissionAdmin(session.user.id, "post", "publish");
-  const categories = await getCategories("ARTICLE");
+  const categories = await getCategories();
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">

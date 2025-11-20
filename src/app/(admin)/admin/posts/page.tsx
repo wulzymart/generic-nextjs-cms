@@ -1,4 +1,5 @@
 import { getArticles } from "@/server/actions/articles";
+import { getCategories } from "@/server/actions/categories";
 import { auth, hasPermissionAdmin } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,11 +11,14 @@ interface PageProps {
   searchParams: Promise<{
     page?: string;
     limit?: string;
+    categoryId?: string;
+    status?: string;
+    workflowState?: string;
   }>;
 }
 
 export default async function PostsPage({ searchParams }: PageProps) {
-  const { page, limit } = await searchParams;
+  const { page, limit, categoryId, status, workflowState } = await searchParams;
   const pageNumber = Number(page) || 1;
   const limitNumber = Number(limit) || 10;
 
@@ -37,8 +41,13 @@ export default async function PostsPage({ searchParams }: PageProps) {
 
   const { data, pageCount, total } = await getArticles({ 
     page: pageNumber, 
-    limit: limitNumber 
+    limit: limitNumber,
+    categoryId,
+    status,
+    workflowState
   });
+
+  const categories = await getCategories();
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
@@ -58,6 +67,8 @@ export default async function PostsPage({ searchParams }: PageProps) {
         pageCount={pageCount}
         page={pageNumber}
         total={total}
+        categories={categories}
+        initialFilters={{ categoryId, status, workflowState }}
       />
     </div>
   );

@@ -36,9 +36,6 @@ const formSchema = z.object({
   slug: z.string().min(2, {
     message: "Slug must be at least 2 characters.",
   }),
-  type: z.enum(["ARTICLE", "GALLERY"], {
-    required_error: "Please select a type.",
-  }),
   description: z.string().optional(),
 });
 
@@ -55,7 +52,6 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
     defaultValues: {
       name: initialData?.name || "",
       slug: initialData?.slug || "",
-      type: initialData?.type || "ARTICLE",
       description: initialData?.description || "",
     },
   });
@@ -71,7 +67,6 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
         toast.success("Category created successfully");
       }
       router.push("/admin/categories");
-      router.refresh();
     } catch (error) {
       console.error(error);
       toast.error("Something went wrong");
@@ -95,7 +90,7 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Name</FormLabel>
+              <FormLabel>Name <span className="text-destructive">*</span></FormLabel>
               <FormControl>
                 <Input placeholder="Category name" {...field} onChange={(e) => {
                   field.onChange(e);
@@ -111,34 +106,13 @@ export function CategoryForm({ initialData }: CategoryFormProps) {
           name="slug"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Slug</FormLabel>
+              <FormLabel>Slug <span className="text-destructive">*</span></FormLabel>
               <FormControl>
                 <Input placeholder="category-slug" {...field} />
               </FormControl>
               <FormDescription>
                 The URL-friendly name of the category.
               </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="type"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Type</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a type" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="ARTICLE">Article</SelectItem>
-                  <SelectItem value="GALLERY">Gallery</SelectItem>
-                </SelectContent>
-              </Select>
               <FormMessage />
             </FormItem>
           )}

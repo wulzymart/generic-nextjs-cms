@@ -8,6 +8,7 @@ import {
   uuid,
   integer,
   unique,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 export const articleStatusEnum = pgEnum("article_status", [
@@ -20,7 +21,7 @@ export const workflowStateEnum = pgEnum("workflow_state", [
   "IN_REVIEW",
   "READY_FOR_PUBLISH",
 ]);
-export const categoryTypeEnum = pgEnum("category_type", ["ARTICLE", "GALLERY"]);
+// export const categoryTypeEnum = pgEnum("category_type", ["ARTICLE", "GALLERY"]);
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -89,7 +90,6 @@ export const categories = pgTable("categories", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
-  type: categoryTypeEnum("type").notNull(),
   description: text("description"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -109,7 +109,6 @@ export const articles = pgTable("articles", {
   featuredImage: text("featured_image"),
   status: articleStatusEnum("status").notNull().default("DRAFT"),
   workflowState: workflowStateEnum("workflow_state").notNull().default("DRAFT"),
-  categoryId: uuid("category_id").references(() => categories.id),
   authorId: text("author_id")
     .references(() => user.id)
     .notNull(),
@@ -148,6 +147,22 @@ export const versions = pgTable("versions", {
     .defaultNow(),
 }, (table) => [unique().on(table.articleId, table.versionNumber)]);
 
+export const articleCategories = pgTable(
+  "article_categories",
+  {
+    articleId: uuid("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    unique().on(t.articleId, t.categoryId),
+   primaryKey({columns: [t.articleId, t.categoryId]})
+  ]
+);
+
 // relations
 export const userRelations = relations(user, ({ one, many }) => ({
   articles: many(articles),
@@ -160,13 +175,21 @@ export const articleRelations = relations(articles, ({ one, many }) => ({
     fields: [articles.authorId],
     references: [user.id],
   }),
-  category: one(categories, {
-    fields: [articles.categoryId],
-    references: [categories.id],
-  }),
+  categories: many(articleCategories),
   versions: many(versions),
 }));
 
 export const categoryRelations = relations(categories, ({ many }) => ({
-  articles: many(articles),
+  articles: many(articleCategories),
+}));
+
+export const articleCategoriesRelations = relations(articleCategories, ({ one }) => ({
+  article: one(articles, {
+    fields: [articleCategories.articleId],
+    references: [articles.id],
+  }),
+  category: one(categories, {
+    fields: [articleCategories.categoryId],
+    references: [categories.id],
+  }),
 }));
