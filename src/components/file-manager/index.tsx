@@ -743,4 +743,4 @@ export function FileManager({
 }
 
 // Also export the types
-export type { FileItem, FolderItem, S3Config } from "../../types/file-manager/file-manager-types";
+export type { FileItem, FolderItem, S3Config } from "@/types/file-manager/file-manager-types";

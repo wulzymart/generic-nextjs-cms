@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { FileList } from "./file-manager/file-list";
-import { Breadcrumb } from "./file-manager/breadcrumb";
-import type { FileItem, FileSelectorProps } from "../../file-manager-types";
+import { FileList } from "./file-list";
+import { Breadcrumb } from "./breadcrumb";
+import type { FileItem, FileSelectorProps } from "@/types/file-manager/file-manager-types";
 
 export function FileSelector({
   storageAdapter,

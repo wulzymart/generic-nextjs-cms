@@ -5,7 +5,7 @@ import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Upload, X, Check, AlertCircle } from "lucide-react";
-import type { FileUploaderProps } from "../../file-manager-types";
+import type { FileUploaderProps } from "@/types/file-manager/file-manager-types";
 
 export function FileUploader({
   storageAdapter,

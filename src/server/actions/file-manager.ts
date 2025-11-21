@@ -1,0 +1,273 @@
+"use server";
+
+import { db } from "@/db";
+import { media } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
+import fs from "fs/promises";
+import path from "path";
+import { revalidatePath } from "next/cache";
+import { FileItem, FolderItem } from "@/types/file-manager/file-manager-types";
+
+const PUBLIC_DIR = path.join(process.cwd(), "public");
+const MEDIA_ROOT = "media"; // Default root folder inside public
+
+// Helper to ensure path is safe and within allowed directory
+function getSafePath(relativePath: string) {
+  // Remove leading slash if present
+  const cleanRelative = relativePath.startsWith("/") ? relativePath.slice(1) : relativePath;
+  const fullPath = path.join(PUBLIC_DIR, MEDIA_ROOT, cleanRelative);
+  
+  // Ensure the path is within the public/media directory
+  if (!fullPath.startsWith(path.join(PUBLIC_DIR, MEDIA_ROOT))) {
+    throw new Error("Invalid path");
+  }
+  
+  return fullPath;
+}
+
+function getRelativePath(fullPath: string) {
+  const rootPath = path.join(PUBLIC_DIR, MEDIA_ROOT);
+  let relative = fullPath.replace(rootPath, "");
+  if (!relative.startsWith("/")) relative = "/" + relative;
+  return relative;
+}
+
+export async function listFiles(dirPath: string): Promise<{ files: FileItem[]; folders: FolderItem[] }> {
+  try {
+    const fullPath = getSafePath(dirPath);
+    
+    // Ensure directory exists
+    try {
+      await fs.access(fullPath);
+    } catch {
+      await fs.mkdir(fullPath, { recursive: true });
+    }
+
+    const items = await fs.readdir(fullPath, { withFileTypes: true });
+    
+    const files: FileItem[] = [];
+    const folders: FolderItem[] = [];
+
+    for (const item of items) {
+      const itemPath = path.join(dirPath, item.name);
+      const itemFullPath = path.join(fullPath, item.name);
+      const stats = await fs.stat(itemFullPath);
+      
+      if (item.isDirectory()) {
+        folders.push({
+          id: `folder-${itemPath}`,
+          name: item.name,
+          path: itemPath,
+          modified: stats.mtime.toISOString(),
+        });
+      } else {
+        // Try to find in DB for extra metadata
+        // Note: We might not have it in DB if it was added manually or before this system
+        // For now, we'll just return basic info from FS
+        
+        // Use the API route to serve files
+        const url = `/api/media${itemPath}`;
+        const extension = path.extname(item.name).toLowerCase();
+        const type = getMimeType(extension);
+        
+        files.push({
+          id: `file-${itemPath}`,
+          name: item.name,
+          path: itemPath,
+          type,
+          size: stats.size,
+          modified: stats.mtime.toISOString(),
+          url,
+        });
+      }
+    }
+
+    return { files, folders };
+  } catch (error) {
+    console.error("Error listing files:", error);
+    throw new Error("Failed to list files");
+  }
+}
+
+export async function createFolder(dirPath: string, folderName: string) {
+  try {
+    const fullPath = getSafePath(path.join(dirPath, folderName));
+    await fs.mkdir(fullPath, { recursive: true });
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error creating folder:", error);
+    throw new Error("Failed to create folder");
+  }
+}
+
+export async function deleteFile(filePath: string) {
+  try {
+    const fullPath = getSafePath(filePath);
+    await fs.unlink(fullPath);
+    
+    // Also delete from DB
+    await db.delete(media).where(eq(media.path, filePath));
+    
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error deleting file:", error);
+    throw new Error("Failed to delete file");
+  }
+}
+
+export async function deleteFolder(folderPath: string) {
+  try {
+    const fullPath = getSafePath(folderPath);
+    await fs.rm(fullPath, { recursive: true, force: true });
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error deleting folder:", error);
+    throw new Error("Failed to delete folder");
+  }
+}
+
+export async function renameFile(oldPath: string, newName: string) {
+  try {
+    const oldFullPath = getSafePath(oldPath);
+    const dir = path.dirname(oldPath);
+    const newPath = path.join(dir, newName);
+    const newFullPath = getSafePath(newPath);
+    
+    await fs.rename(oldFullPath, newFullPath);
+    
+    // Update DB
+    await db.update(media)
+      .set({ 
+        name: newName,
+        path: newPath,
+        updatedAt: new Date()
+      })
+      .where(eq(media.path, oldPath));
+      
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error renaming file:", error);
+    throw new Error("Failed to rename file");
+  }
+}
+
+export async function moveFile(oldPath: string, targetPath: string) {
+  try {
+    const oldFullPath = getSafePath(oldPath);
+    const fileName = path.basename(oldPath);
+    const newPath = path.join(targetPath, fileName);
+    const newFullPath = getSafePath(newPath);
+    
+    await fs.rename(oldFullPath, newFullPath);
+    
+    // Update DB
+    await db.update(media)
+      .set({ 
+        path: newPath,
+        updatedAt: new Date()
+      })
+      .where(eq(media.path, oldPath));
+      
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error moving file:", error);
+    throw new Error("Failed to move file");
+  }
+}
+
+export async function copyFile(oldPath: string, targetPath: string) {
+  try {
+    const oldFullPath = getSafePath(oldPath);
+    const fileName = path.basename(oldPath);
+    const newPath = path.join(targetPath, fileName);
+    const newFullPath = getSafePath(newPath);
+    
+    await fs.copyFile(oldFullPath, newFullPath);
+    
+    // Get file stats
+    const stats = await fs.stat(newFullPath);
+    const extension = path.extname(fileName).toLowerCase();
+    const type = getMimeType(extension);
+    
+    // Insert into DB
+    await db.insert(media).values({
+      name: fileName,
+      filename: fileName,
+      path: newPath,
+      type,
+      size: stats.size,
+    });
+    
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error copying file:", error);
+    throw new Error("Failed to copy file");
+  }
+}
+
+export async function uploadFile(formData: FormData, dirPath: string) {
+  try {
+    const file = formData.get("file") as File;
+    if (!file) throw new Error("No file provided");
+    
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const fileName = file.name;
+    const filePath = path.join(dirPath, fileName);
+    const fullPath = getSafePath(filePath);
+    
+    await fs.writeFile(fullPath, buffer);
+    
+    // Insert into DB
+    const [newMedia] = await db.insert(media).values({
+      name: fileName,
+      filename: fileName,
+      path: filePath,
+      type: file.type,
+      size: file.size,
+    }).returning();
+    
+    revalidatePath("/admin/file-manager");
+    
+    return {
+      id: newMedia.id,
+      name: newMedia.name,
+      path: newMedia.path,
+      type: newMedia.type,
+      size: newMedia.size,
+      modified: newMedia.createdAt.toISOString(),
+      url: `/api/media${newMedia.path}`,
+    };
+  } catch (error) {
+    console.error("Error uploading file:", error);
+    throw new Error("Failed to upload file");
+  }
+}
+
+function getMimeType(extension: string): string {
+  const mimeTypes: Record<string, string> = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".pdf": "application/pdf",
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".txt": "text/plain",
+    ".csv": "text/csv",
+    ".html": "text/html",
+    ".css": "text/css",
+    ".js": "application/javascript",
+    ".json": "application/json",
+    ".xml": "application/xml",
+    ".zip": "application/zip",
+    ".mp3": "audio/mpeg",
+    ".mp4": "video/mp4",
+  };
+  return mimeTypes[extension] || "application/octet-stream";
+}

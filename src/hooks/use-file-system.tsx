@@ -42,8 +42,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
       if (["s3", "r2", "minio"].includes(storageType)) {
         result = await s3.listObjects(path, fileTypes)
       } else if (storageType === "local") {
-        // Implement local storage adapter
-        result = { files: [], folders: [] }
+        result = await customAdapter.listObjects(path, fileTypes)
       } else if (storageType === "custom" && customAdapter) {
         result = await customAdapter.listObjects(path, fileTypes)
       } else {
@@ -55,7 +54,11 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
         result.files.map(async (file) => {
           if (file.type.startsWith("image/")) {
             try {
-              const thumbnail = await s3.generateThumbnail(file)
+              // For local storage, we might not need to generate thumbnails if the URL is direct
+              // But if we do, we'd use the adapter's method
+              const thumbnail = storageType === "local" 
+                ? await customAdapter.generateThumbnail(file)
+                : await s3.generateThumbnail(file)
               return { ...file, thumbnailUrl: thumbnail }
             } catch (error) {
               console.error("Failed to generate thumbnail:", error)
@@ -79,8 +82,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.createFolder(parentPath, folderName)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.createFolder(parentPath, folderName)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.createFolder(parentPath, folderName)
     } else {
@@ -92,8 +94,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.deleteObjects(items)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.deleteObjects(items)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.deleteObjects(items)
     } else {
@@ -105,8 +106,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.renameObject(item, newName)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.renameObject(item, newName)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.renameObject(item, newName)
     } else {
@@ -118,8 +118,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.moveObjects(items, targetPath)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.moveObjects(items, targetPath)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.moveObjects(items, targetPath)
     } else {
@@ -131,8 +130,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.copyObjects(items, targetPath)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.copyObjects(items, targetPath)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.copyObjects(items, targetPath)
     } else {
@@ -144,8 +142,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.resizeImage(file, width, height, quality)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.resizeImage(file, width, height, quality)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.resizeImage(file, width, height, quality)
     } else {
@@ -157,8 +154,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.downloadFile(file)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.downloadFile(file)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.downloadFile(file)
     } else {
@@ -170,8 +166,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
     if (["s3", "r2", "minio"].includes(storageType)) {
       return s3.downloadMultipleFiles(items)
     } else if (storageType === "local") {
-      // Implement local storage adapter
-      throw new Error("Local storage not implemented")
+      return customAdapter.downloadMultipleFiles(items)
     } else if (storageType === "custom" && customAdapter) {
       return customAdapter.downloadMultipleFiles(items)
     } else {
@@ -184,8 +179,7 @@ export function useFileSystem({ storageType, s3Config, customAdapter, path, file
       if (["s3", "r2", "minio"].includes(storageType)) {
         return s3.listAllFolders()
       } else if (storageType === "local") {
-        // Implement local storage adapter
-        throw new Error("Local storage not implemented")
+        return customAdapter.listAllFolders(rootPath)
       } else if (storageType === "custom" && customAdapter) {
         return customAdapter.listAllFolders(rootPath)
       } else {

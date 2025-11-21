@@ -193,3 +193,20 @@ export const articleCategoriesRelations = relations(articleCategories, ({ one })
     references: [categories.id],
   }),
 }));
+
+export const media = pgTable("media", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  filename: text("filename").notNull(),
+  path: text("path").notNull(),
+  type: text("type").notNull(),
+  size: integer("size").notNull(),
+  altText: text("alt_text"),
+  description: text("description"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

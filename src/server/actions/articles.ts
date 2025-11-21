@@ -7,6 +7,7 @@ import { hasPermissionAdmin } from "@/lib/auth";
 import { auth } from "@/lib/auth";
 import { desc, eq, and, count } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 
 export type Article = typeof articles.$inferSelect & {
   author: {

@@ -71,6 +71,13 @@
       "when": 1763673968543,
       "tag": "0009_parallel_wiccan",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1763710432907,
+      "tag": "0010_glossy_pandemic",
+      "breakpoints": true
     }
   ]
 }
