@@ -28,6 +28,11 @@ export function FileUploader({
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   
+  // File renaming
+  const [fileNames, setFileNames] = useState<Record<string, string>>({});
+  const [renamingFile, setRenamingFile] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  
   // Image Editing
   const [editingFile, setEditingFile] = useState<File | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -109,6 +114,50 @@ export function FileUploader({
       delete newErrors[fileName];
       setUploadErrors(newErrors);
     }
+    
+    // Remove from fileNames mapping
+    if (fileNames[fileName]) {
+      const newFileNames = { ...fileNames };
+      delete newFileNames[fileName];
+      setFileNames(newFileNames);
+    }
+  };
+  
+  const startRename = (file: File) => {
+    setRenamingFile(file.name);
+    setRenameValue(fileNames[file.name] || file.name);
+  };
+  
+  const validateAndSaveRename = (originalName: string) => {
+    if (!renameValue.trim()) {
+      setRenamingFile(null);
+      return;
+    }
+    
+    // Get extension from original filename
+    const lastDot = originalName.lastIndexOf('.');
+    const originalExt = lastDot > 0 ? originalName.substring(lastDot) : '';
+    
+    // Remove extension from new name if user added one
+    let newBaseName = renameValue.trim();
+    const userExtIndex = newBaseName.lastIndexOf('.');
+    if (userExtIndex > 0) {
+      newBaseName = newBaseName.substring(0, userExtIndex);
+    }
+    
+    // Sanitize filename: remove special characters except dash and underscore
+    newBaseName = newBaseName.replace(/[^a-zA-Z0-9-_]/g, '_');
+    
+    // Combine with original extension
+    const newFileName = originalExt ? `${newBaseName}${originalExt}` : newBaseName;
+    
+    // Update fileNames mapping
+    setFileNames(prev => ({
+      ...prev,
+      [originalName]: newFileName
+    }));
+    
+    setRenamingFile(null);
   };
 
   const handleEdit = (file: File) => {
@@ -143,8 +192,14 @@ export function FileUploader({
       // Upload each file
       for (const file of files) {
         try {
+          // Create new File with renamed name if it exists
+          const finalFileName = fileNames[file.name] || file.name;
+          const fileToUpload = finalFileName !== file.name 
+            ? new File([file], finalFileName, { type: file.type })
+            : file;
+          
          const newFile =  await storageAdapter.uploadFile(
-            file,
+            fileToUpload,
             currentPath,
             (progress: number) => {
               filesProgress[file.name] = progress;
@@ -218,15 +273,63 @@ export function FileUploader({
             {files.map((file, index) => (
               <div key={index} className="p-2 flex items-center gap-2">
                 <div className="flex-1">
-                  <div className="flex justify-between">
-                    <div className="text-sm font-medium">{file.name}</div>
-                    {!uploading && (
-                      <button
-                        onClick={() => removeFile(file.name)}
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+                  <div className="flex justify-between items-center gap-2">
+                    {renamingFile === file.name ? (
+                      <div className="flex-1 flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={renameValue}
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              validateAndSaveRename(file.name);
+                            } else if (e.key === 'Escape') {
+                              setRenamingFile(null);
+                            }
+                          }}
+                          className="flex-1 px-2 py-1 text-sm border rounded"
+                          autoFocus
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => validateAndSaveRename(file.name)}
+                          className="h-6 w-6 p-0"
+                        >
+                          <Check className="h-3 w-3" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setRenamingFile(null)}
+                          className="h-6 w-6 p-0"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="text-sm font-medium flex-1">
+                          {fileNames[file.name] || file.name}
+                        </div>
+                        {!uploading && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => startRename(file)}
+                              className="text-muted-foreground hover:text-foreground"
+                              title="Rename file"
+                            >
+                              <Edit className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={() => removeFile(file.name)}
+                              className="text-muted-foreground hover:text-foreground"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground">
