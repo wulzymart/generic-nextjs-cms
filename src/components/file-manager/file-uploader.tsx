@@ -1,13 +1,9 @@
-"use client";
-
 import type React from "react";
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Upload, X, Check, AlertCircle, Edit } from "lucide-react";
 import type { FileUploaderProps } from "@/types/file-manager/file-manager-types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ImageEditor } from "./image-editor";
 
 export function FileUploader({
   storageAdapter,
@@ -28,14 +24,9 @@ export function FileUploader({
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
   
-  // File renaming
   const [fileNames, setFileNames] = useState<Record<string, string>>({});
   const [renamingFile, setRenamingFile] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
-  
-  // Image Editing
-  const [editingFile, setEditingFile] = useState<File | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -160,20 +151,7 @@ export function FileUploader({
     setRenamingFile(null);
   };
 
-  const handleEdit = (file: File) => {
-    setEditingFile(file);
-    setIsEditing(true);
-  };
 
-  const handleClientSave = (newFile: File) => {
-    if (!editingFile) return;
-    
-    // Replace the old file with the new one
-    setFiles(files.map(f => f === editingFile ? newFile : f));
-    
-    setIsEditing(false);
-    setEditingFile(null);
-  };
 
   const uploadFiles = async () => {
     if (files.length === 0) return;
@@ -360,17 +338,7 @@ export function FileUploader({
                       </div>
                     )}
                 </div>
-                
-                {!uploading && file.type.startsWith('image/') && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleEdit(file)}
-                    className="h-8 w-8"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                )}
+
               </div>
             ))}
           </div>
@@ -387,26 +355,7 @@ export function FileUploader({
           : `Upload ${files.length} file${files.length !== 1 ? "s" : ""}`}
       </Button>
 
-      <Dialog open={isEditing} onOpenChange={setIsEditing}>
-        <DialogContent className="max-w-4xl h-[80vh] flex flex-col p-0 gap-0">
-          <DialogHeader className="sr-only">
-            <DialogTitle>Image Editor</DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 p-4">
-            {editingFile && (
-              <ImageEditor
-                file={editingFile}
-                onClientSave={handleClientSave}
-                onCancel={() => {
-                  setIsEditing(false);
-                  setEditingFile(null);
-                }}
-                onSave={async () => {}} // Not used for client side
-              />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+
     </div>
   );
 }
