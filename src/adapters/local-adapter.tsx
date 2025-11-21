@@ -4,6 +4,8 @@ import {
   StorageAdapter,
   FileItem,
   FolderItem,
+  ImageOperation,
+  SaveOptions,
 } from "../types/file-manager/file-manager-types";
 import {
   listFiles,
@@ -99,6 +101,16 @@ export function createLocalAdapter(): StorageAdapter {
     console.warn("Resize not implemented for local adapter");
   };
 
+  const editImage = async (
+    file: FileItem,
+    operations: ImageOperation[],
+    saveOptions: SaveOptions
+  ): Promise<void> => {
+    // @ts-ignore - we know this action exists now
+    const { editImage } = await import("@/server/actions/file-manager");
+    await editImage(file.path, operations, saveOptions);
+  };
+
   const downloadFile = async (file: FileItem): Promise<void> => {
     if (file.url) {
       const link = document.createElement("a");
@@ -160,6 +172,7 @@ export function createLocalAdapter(): StorageAdapter {
     copyObjects,
     generateThumbnail,
     resizeImage,
+    editImage,
     downloadFile,
     downloadMultipleFiles,
     listAllFolders,

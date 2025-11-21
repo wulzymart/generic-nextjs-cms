@@ -481,6 +481,10 @@ export function createMockAdapter(): StorageAdapter {
     copyObjects,
     generateThumbnail,
     resizeImage,
+    editImage: async (file: FileItem, operations: any[], saveOptions: any) => {
+      console.log("Edit image", file, operations, saveOptions);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    },
     downloadFile,
     downloadMultipleFiles,
     listAllFolders,

@@ -6,7 +6,8 @@ import { eq, and } from "drizzle-orm";
 import fs from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
-import { FileItem, FolderItem } from "@/types/file-manager/file-manager-types";
+import sharp from "sharp";
+import { FileItem, FolderItem, ImageOperation, SaveOptions } from "@/types/file-manager/file-manager-types";
 
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 const MEDIA_ROOT = "media"; // Default root folder inside public
@@ -243,6 +244,8 @@ export async function uploadFile(formData: FormData, dirPath: string) {
   }
 }
 
+
+
 function getMimeType(extension: string): string {
   const mimeTypes: Record<string, string> = {
     ".jpg": "image/jpeg",
@@ -271,3 +274,4 @@ function getMimeType(extension: string): string {
   };
   return mimeTypes[extension] || "application/octet-stream";
 }
+

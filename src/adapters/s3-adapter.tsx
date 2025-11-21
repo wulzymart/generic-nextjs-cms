@@ -732,6 +732,15 @@ export function createS3Adapter(config: S3Config): StorageAdapter {
     return mimeTypes[extension] || "application/octet-stream";
   };
 
+  const editImage = async (
+    file: FileItem,
+    operations: any[],
+    saveOptions: any
+  ): Promise<void> => {
+    console.log("Edit image not implemented for S3 yet");
+    throw new Error("Edit image not implemented for S3 yet");
+  };
+
   return {
     listObjects,
     createFolder,
@@ -741,6 +750,7 @@ export function createS3Adapter(config: S3Config): StorageAdapter {
     copyObjects,
     generateThumbnail,
     resizeImage,
+    editImage,
     downloadFile,
     downloadMultipleFiles,
     listAllFolders,

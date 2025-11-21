@@ -27,6 +27,17 @@ export interface S3Config {
   bucketName: string;
 }
 
+export type ImageOperation =
+  | { type: "resize"; width: number; height: number; maintainAspectRatio: boolean }
+  | { type: "crop"; x: number; y: number; width: number; height: number };
+
+export interface SaveOptions {
+  overwrite: boolean;
+  newFilename?: string;
+  quality?: number;
+  format?: "jpeg" | "png" | "webp";
+}
+
 export interface StorageAdapter {
   listObjects: (
     path: string,
@@ -43,6 +54,11 @@ export interface StorageAdapter {
     width: number,
     height: number,
     quality: number
+  ) => Promise<void>;
+  editImage: (
+    file: FileItem,
+    operations: ImageOperation[],
+    saveOptions: SaveOptions
   ) => Promise<void>;
   downloadFile: (file: FileItem) => Promise<void>;
   downloadMultipleFiles: (items: FileItem[]) => Promise<void>;

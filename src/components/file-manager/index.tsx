@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner"
-import { ImageResizer } from "./image-resizer";
+import { ImageEditor } from "./image-editor";
 import { ContextMenu } from "./context-menu";
 import { FilePreview } from "./file-preview";
 import {
@@ -48,8 +48,8 @@ export function FileManager({
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "grid">(defaultViewMode);
-  const [isResizingImage, setIsResizingImage] = useState(false);
-  const [imageToResize, setImageToResize] = useState<FileItem | null>(null);
+  const [isEditingImage, setIsEditingImage] = useState(false);
+  const [imageToEdit, setImageToEdit] = useState<FileItem | null>(null);
   const [contextMenuPosition, setContextMenuPosition] = useState<{
     x: number;
     y: number;
@@ -287,36 +287,36 @@ export function FileManager({
     loadAllFolders();
   };
 
-  const handleResizeImage = (file: FileItem) => {
-    setImageToResize(file);
-    setIsResizingImage(true);
+  const handleEditImage = (file: FileItem) => {
+    setImageToEdit(file);
+    setIsEditingImage(true);
   };
 
-  const handleResizeComplete = async (
-    width: number,
-    height: number,
-    quality: number
+  const handleEditSave = async (
+    operations: any[],
+    saveOptions: any
   ) => {
     if (!storageAdapter) {
-      toast( "Storage adapter is not initialized",{
+      toast("Storage adapter is not initialized", {
         description: "Storage adapter is not initialized",
         className: "text-white bg-red-500"
       });
       return;
     }
 
-    if (!imageToResize) return;
+    if (!imageToEdit) return;
 
     try {
-      await storageAdapter.resizeImage(imageToResize, width, height, quality);
-      setIsResizingImage(false);
-      setImageToResize(null);
+      await storageAdapter.editImage(imageToEdit, operations, saveOptions);
+      setIsEditingImage(false);
+      setImageToEdit(null);
       loadFiles();
-      toast( "Image resized successfully");
+      toast("Image edited successfully");
     } catch (error) {
-      toast(`Failed to resize image: ${
+      toast(`Failed to edit image: ${
           error instanceof Error ? error.message : "Unknown error"
-        }`,{ description: `Failed to resize image: ${
+        }`, {
+        description: `Failed to edit image: ${
           error instanceof Error ? error.message : "Unknown error"
         }`,
         className: "text-white bg-red-500"
@@ -525,7 +525,7 @@ export function FileManager({
             selectedItems[0].type === "file" &&
             selectedItems[0].type.startsWith("image/")
           ) {
-            handleResizeImage(selectedItems[0]);
+            handleEditImage(selectedItems[0]);
           }
         }}
         onCopy={handleCopy}
@@ -628,7 +628,7 @@ export function FileManager({
               selectedItems[0].type === "file" &&
               selectedItems[0].type.startsWith("image/")
             ) {
-              handleResizeImage(selectedItems[0]);
+              handleEditImage(selectedItems[0]);
               setContextMenuPosition(null);
             }
           }}
@@ -720,22 +720,22 @@ export function FileManager({
         </DialogContent>
       </Dialog>
 
-      {/* Image Resize Dialog */}
-      <Dialog open={isResizingImage} onOpenChange={setIsResizingImage}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Resize Image</DialogTitle>
-          </DialogHeader>
-          {imageToResize && (
-            <ImageResizer
-              file={imageToResize}
-              onResize={handleResizeComplete}
-              onCancel={() => {
-                setIsResizingImage(false);
-                setImageToResize(null);
-              }}
-            />
-          )}
+      {/* Image Edit Dialog */}
+      <Dialog open={isEditingImage} onOpenChange={setIsEditingImage}>
+        <DialogContent className="max-w-4xl h-[80vh] flex flex-col p-0 gap-0">
+          {/* Remove default header/content padding for full custom layout */}
+          <div className="flex-1 min-h-0 p-4">
+            {imageToEdit && (
+              <ImageEditor
+                file={imageToEdit}
+                onSave={handleEditSave}
+                onCancel={() => {
+                  setIsEditingImage(false);
+                  setImageToEdit(null);
+                }}
+              />
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>
