@@ -51,7 +51,7 @@ export function Toolbar({
   onDownload,
 }: ToolbarProps) {
   const isImageSelected =
-    selectedItems.length === 1 && selectedItems[0].type === "file" && selectedItems[0].type.startsWith("image/")
+    selectedItems.length === 1 && selectedItems[0].type.startsWith("image/")
 
   return (
     <div className="flex items-center gap-2 p-2 border-b overflow-x-auto">
@@ -102,7 +102,7 @@ export function Toolbar({
       {isImageSelected && (
         <Button variant="outline" size="sm" onClick={onResizeImage}>
           <ImageIcon className="h-4 w-4 mr-2" />
-          Resize
+          Resize/Edit
         </Button>
       )}
 

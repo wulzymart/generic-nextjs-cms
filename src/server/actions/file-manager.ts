@@ -246,6 +246,106 @@ export async function uploadFile(formData: FormData, dirPath: string) {
 
 
 
+export async function editImage(
+  filePath: string,
+  operations: ImageOperation[],
+  saveOptions: SaveOptions
+) {
+  try {
+    const fullPath = getSafePath(filePath);
+    
+    // Read the file
+    const fileBuffer = await fs.readFile(fullPath);
+    let image = sharp(fileBuffer);
+    
+    // Apply operations
+    for (const op of operations) {
+      if (op.type === "resize") {
+        image = image.resize({
+          width: op.width,
+          height: op.height,
+          fit: op.maintainAspectRatio ? "contain" : "fill",
+          background: { r: 0, g: 0, b: 0, alpha: 0 }
+        });
+      } else if (op.type === "crop") {
+        image = image.extract({
+          left: Math.round(op.x),
+          top: Math.round(op.y),
+          width: Math.round(op.width),
+          height: Math.round(op.height)
+        });
+      }
+    }
+    
+    // Apply quality if specified
+    if (saveOptions.quality) {
+      const metadata = await image.metadata();
+      if (metadata.format === "jpeg" || metadata.format === "jpg") {
+        image = image.jpeg({ quality: saveOptions.quality });
+      } else if (metadata.format === "png") {
+        image = image.png({ quality: saveOptions.quality });
+      } else if (metadata.format === "webp") {
+        image = image.webp({ quality: saveOptions.quality });
+      }
+    }
+    
+    const processedImageBuffer = await image.toBuffer();
+    
+    // Determine save path
+    let savePath = fullPath;
+    let dbPath = filePath;
+    let fileName = path.basename(filePath);
+    
+    if (!saveOptions.overwrite && saveOptions.newFilename) {
+      const dir = path.dirname(fullPath);
+      savePath = path.join(dir, saveOptions.newFilename);
+      
+      const dirRelative = path.dirname(filePath);
+      dbPath = path.join(dirRelative, saveOptions.newFilename);
+      fileName = saveOptions.newFilename;
+    }
+    
+    // Save the file
+    await fs.writeFile(savePath, processedImageBuffer);
+    
+    // Update DB
+    const stats = await fs.stat(savePath);
+    const extension = path.extname(fileName).toLowerCase();
+    const type = getMimeType(extension);
+    
+    if (saveOptions.overwrite) {
+      // Update existing record
+      await db.update(media)
+        .set({
+          size: stats.size,
+          updatedAt: new Date(),
+        })
+        .where(eq(media.path, dbPath));
+        
+    } else {
+      // Insert new record
+      await db.insert(media).values({
+        id: crypto.randomUUID(),
+        name: fileName,
+        filename: fileName,
+        path: dbPath,
+        type,
+        size: stats.size,
+        altText: "",
+        description: "",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    }
+    
+    revalidatePath("/admin/file-manager");
+    
+  } catch (error) {
+    console.error("Error editing image:", error);
+    throw new Error("Failed to edit image");
+  }
+}
+
 function getMimeType(extension: string): string {
   const mimeTypes: Record<string, string> = {
     ".jpg": "image/jpeg",

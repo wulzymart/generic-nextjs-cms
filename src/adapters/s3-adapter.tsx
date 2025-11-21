@@ -737,8 +737,89 @@ export function createS3Adapter(config: S3Config): StorageAdapter {
     operations: any[],
     saveOptions: any
   ): Promise<void> => {
-    console.log("Edit image not implemented for S3 yet");
-    throw new Error("Edit image not implemented for S3 yet");
+    try {
+      // For S3, we need to:
+      // 1. Download the file
+      // 2. Process it client-side using sharp (but sharp only works server-side)
+      // 3. Upload it back
+      
+      // Since we're in a client component and sharp only works server-side,
+      // we'll need to either:
+      // A) Create a server action for S3 image editing
+      // B) Download, process in canvas, re-upload
+      
+      // For now, let's implement option B using canvas (client-side only)
+      // This matches the client-side editing we already have in ImageEditor
+      
+      console.warn("S3 editImage: Client-side canvas processing only. For server-side processing with sharp, use local adapter.");
+      
+      // Download the image
+      const response = await fetch(file.url);
+      const blob = await response.blob();
+      
+      // Create image element to get dimensions
+      const imageBitmap = await createImageBitmap(blob);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) throw new Error('Failed to get canvas context');
+      
+      let width = imageBitmap.width;
+      let height = imageBitmap.height;
+      let sourceX = 0, sourceY = 0, sourceWidth = width, sourceHeight = height;
+      
+      // Apply operations
+      for (const op of operations) {
+        if (op.type === 'crop') {
+          sourceX = op.x;
+          sourceY = op.y;
+          sourceWidth = op.width;
+          sourceHeight = op.height;
+          width = op.width;
+          height = op.height;
+        } else if (op.type === 'resize') {
+          width = op.width;
+          height = op.height;
+        }
+      }
+      
+      canvas.width = width;
+      canvas.height = height;
+      
+      // Draw the processed image
+      ctx.drawImage(imageBitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
+      
+      // Convert to blob
+      const processedBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Failed to create blob'));
+        }, file.type || 'image/png', (saveOptions.quality || 90) / 100);
+      });
+      
+      // Determine the key for upload
+      let uploadKey = file.path.startsWith('/') ? file.path.slice(1) : file.path;
+      
+      if (!saveOptions.overwrite && saveOptions.newFilename) {
+        const dir = uploadKey.substring(0, uploadKey.lastIndexOf('/') + 1);
+        uploadKey = dir + saveOptions.newFilename;
+      }
+      
+      // Upload back to S3
+      const uploadCommand = new PutObjectCommand({
+        Bucket: bucketName,
+        Key: uploadKey,
+        Body: processedBlob,
+        ContentType: file.type,
+      });
+      
+      await s3Client.send(uploadCommand);
+      
+      console.log('Image edited and uploaded successfully to S3');
+    } catch (error) {
+      console.error('Error editing image in S3:', error);
+      throw new Error('Failed to edit image');
+    }
   };
 
   return {

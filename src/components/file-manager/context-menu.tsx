@@ -74,7 +74,8 @@ export function ContextMenu({
     }
   }, [position])
 
-  const isFile = item?.type === "file"
+  const isFolder = item?.type === "folder"
+  const isFile = item && !isFolder
   const isImage = isFile && item?.type.startsWith("image/")
   const multipleSelected = selectedItems.length > 1
 
@@ -153,7 +154,7 @@ export function ContextMenu({
           disabled={multipleSelected}
         >
           <ImageIcon size={16} className="mr-2" />
-          Resize Image
+          Resize/Edit Image
         </button>
       )}
     </div>

@@ -522,7 +522,6 @@ export function FileManager({
         onResizeImage={() => {
           if (
             selectedItems.length === 1 &&
-            selectedItems[0].type === "file" &&
             selectedItems[0].type.startsWith("image/")
           ) {
             handleEditImage(selectedItems[0]);
@@ -625,7 +624,6 @@ export function FileManager({
           onResizeImage={() => {
             if (
               selectedItems.length === 1 &&
-              selectedItems[0].type === "file" &&
               selectedItems[0].type.startsWith("image/")
             ) {
               handleEditImage(selectedItems[0]);
@@ -723,6 +721,9 @@ export function FileManager({
       {/* Image Edit Dialog */}
       <Dialog open={isEditingImage} onOpenChange={setIsEditingImage}>
         <DialogContent className="max-w-4xl h-[80vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Image Editor</DialogTitle>
+          </DialogHeader>
           {/* Remove default header/content padding for full custom layout */}
           <div className="flex-1 min-h-0 p-4">
             {imageToEdit && (

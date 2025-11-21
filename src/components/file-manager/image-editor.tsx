@@ -13,8 +13,9 @@ import { Loader2, Crop as CropIcon, Move, Save } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 interface ImageEditorProps {
-  file: FileItem
-  onSave: (operations: any[], saveOptions: any) => Promise<void>
+  file: FileItem | File
+  onSave?: (operations: any[], saveOptions: any) => Promise<void>
+  onClientSave?: (file: File) => void
   onCancel: () => void
 }
 
@@ -38,8 +39,8 @@ function centerAspectCrop(
   )
 }
 
-export function ImageEditor({ file, onSave, onCancel }: ImageEditorProps) {
-  const [imgSrc, setImgSrc] = useState<string>("")
+export function ImageEditor({ file, onSave, onClientSave, onCancel }: ImageEditorProps) {
+  const [imgSrc, setImgSrc] = useState<string | null>(null)
   const [crop, setCrop] = useState<Crop>()
   const [completedCrop, setCompletedCrop] = useState<PixelCrop>()
   const [originalDimensions, setOriginalDimensions] = useState<{ width: number; height: number } | null>(null)
@@ -53,9 +54,27 @@ export function ImageEditor({ file, onSave, onCancel }: ImageEditorProps) {
   const [newFilename, setNewFilename] = useState<string>("")
   const imgRef = useRef<HTMLImageElement>(null)
   const [activeTab, setActiveTab] = useState<"resize" | "crop">("resize")
+  const isClientSide = file instanceof File
 
   useEffect(() => {
-    if (file.url) {
+    if (file instanceof File) {
+      const url = URL.createObjectURL(file)
+      setImgSrc(url)
+      const img = new Image()
+      img.onload = () => {
+        setOriginalDimensions({ width: img.width, height: img.height })
+        setWidth(img.width)
+        setHeight(img.height)
+      }
+      img.src = url
+      
+      // Set default new filename
+      const ext = file.name.split('.').pop()
+      const name = file.name.replace(`.${ext}`, '')
+      setNewFilename(`${name}-edited.${ext}`)
+
+      return () => URL.revokeObjectURL(url)
+    } else if (file.url) {
       setImgSrc(file.url)
       const img = new Image()
       img.onload = () => {
@@ -96,23 +115,95 @@ export function ImageEditor({ file, onSave, onCancel }: ImageEditorProps) {
   }
 
   const handleSaveClick = () => {
-    setShowSaveDialog(true)
+    if (isClientSide) {
+      handleConfirmSave()
+    } else {
+      setShowSaveDialog(true)
+    }
   }
 
   const handleConfirmSave = async () => {
     setIsSaving(true)
     try {
+      if (isClientSide && onClientSave && imgRef.current) {
+        // Client-side processing using Canvas
+        const image = imgRef.current
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        
+        if (!ctx) {
+          throw new Error('No 2d context')
+        }
+
+        // Determine output dimensions
+        let outputWidth = width
+        let outputHeight = height
+        
+        // If cropping, we need to handle that
+        let sourceX = 0
+        let sourceY = 0
+        let sourceWidth = image.naturalWidth
+        let sourceHeight = image.naturalHeight
+
+        if (completedCrop && activeTab === "crop") {
+          const scaleX = image.naturalWidth / image.width
+          const scaleY = image.naturalHeight / image.height
+          
+          sourceX = completedCrop.x * scaleX
+          sourceY = completedCrop.y * scaleY
+          sourceWidth = completedCrop.width * scaleX
+          sourceHeight = completedCrop.height * scaleY
+          
+          outputWidth = sourceWidth
+          outputHeight = sourceHeight
+        } else if (activeTab === "resize") {
+            // Use the slider values
+            outputWidth = width
+            outputHeight = height
+        }
+
+        canvas.width = outputWidth
+        canvas.height = outputHeight
+
+        // Draw to canvas
+        // We might want better quality resizing (pica or similar), but canvas is basic start
+        ctx.drawImage(
+          image,
+          sourceX,
+          sourceY,
+          sourceWidth,
+          sourceHeight,
+          0,
+          0,
+          outputWidth,
+          outputHeight
+        )
+
+        // Convert to blob/file
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            console.error('Canvas is empty')
+            return
+          }
+          
+          const newFile = new File([blob], newFilename || file.name, {
+            type: file.type,
+            lastModified: Date.now(),
+          })
+          
+          onClientSave(newFile)
+        }, file.type, quality / 100)
+        
+        return
+      }
+
+      // Server-side processing
+      if (!onSave) return
+
       const operations = []
       
       // If we have a crop, add it first
       if (completedCrop && activeTab === "crop") {
-        // Need to scale the crop coordinates to the original image size if the displayed image is scaled
-        // But here we are using the natural dimensions from imgRef if possible, or just passing the values
-        // The server expects coordinates relative to the original image
-        
-        // If the image is displayed smaller than natural size, ReactCrop returns values relative to the displayed size
-        // We need to ensure we send values relative to natural size
-        
         const image = imgRef.current
         if (image) {
           const scaleX = image.naturalWidth / image.width
@@ -158,7 +249,7 @@ export function ImageEditor({ file, onSave, onCancel }: ImageEditorProps) {
     }
   }
 
-  if (!file.url) return null
+  if (!file) return null
 
   return (
     <div className="flex flex-col h-full gap-4">
@@ -174,34 +265,38 @@ export function ImageEditor({ file, onSave, onCancel }: ImageEditorProps) {
         {/* Main Preview Area */}
         <div className="flex-1 bg-muted/30 rounded-lg border flex items-center justify-center overflow-hidden p-4 relative">
           {activeTab === "crop" ? (
-            <ReactCrop
-              crop={crop}
-              onChange={(_, percentCrop) => setCrop(percentCrop)}
-              onComplete={(c) => setCompletedCrop(c)}
-              aspect={undefined}
-            >
-              <img
-                ref={imgRef}
-                alt="Crop me"
-                src={imgSrc}
-                onLoad={onImageLoad}
-                className="max-h-[60vh] object-contain"
-              />
-            </ReactCrop>
+            imgSrc && (
+              <ReactCrop
+                crop={crop}
+                onChange={(_, percentCrop) => setCrop(percentCrop)}
+                onComplete={(c) => setCompletedCrop(c)}
+                aspect={undefined}
+              >
+                <img
+                  ref={imgRef}
+                  alt="Crop me"
+                  src={imgSrc}
+                  onLoad={onImageLoad}
+                  className="max-h-[60vh] object-contain"
+                />
+              </ReactCrop>
+            )
           ) : (
             <div className="relative" style={{ width: width > 0 ? 'auto' : '100%', height: '100%' }}>
                {/* We just show the original image, but maybe scaled to fit? 
                    For resize preview, it's hard to show "real" resize without canvas.
                    Let's just show the image and indicators. */}
-               <img
-                src={imgSrc}
-                alt="Preview"
-                className="max-h-[60vh] object-contain"
-                style={{ 
-                  // simple visual feedback
-                  aspectRatio: maintainAspectRatio ? `${width}/${height}` : 'auto'
-                }}
-              />
+               {imgSrc && (
+                 <img
+                  src={imgSrc}
+                  alt="Preview"
+                  className="max-h-[60vh] object-contain"
+                  style={{ 
+                    // simple visual feedback
+                    aspectRatio: maintainAspectRatio ? `${width}/${height}` : 'auto'
+                  }}
+                />
+               )}
             </div>
           )}
         </div>
