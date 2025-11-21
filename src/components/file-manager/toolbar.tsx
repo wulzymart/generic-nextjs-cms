@@ -32,6 +32,9 @@ interface ToolbarProps {
   onPaste: () => void
   canPaste: boolean
   onDownload: () => void
+  isTrashView?: boolean
+  onRestore?: () => void
+  onEmptyTrash?: () => void
 }
 
 export function Toolbar({
@@ -49,18 +52,21 @@ export function Toolbar({
   onPaste,
   canPaste,
   onDownload,
+  isTrashView = false,
+  onRestore,
+  onEmptyTrash,
 }: ToolbarProps) {
   const isImageSelected =
     selectedItems.length === 1 && selectedItems[0].type.startsWith("image/")
 
   return (
     <div className="flex items-center gap-2 p-2 border-b overflow-x-auto">
-      <Button variant="outline" size="sm" onClick={onCreateFolder}>
+      <Button variant="outline" size="sm" onClick={onCreateFolder} disabled={isTrashView}>
         <FolderPlus className="h-4 w-4 mr-2" />
         New Folder
       </Button>
 
-      <Button variant="outline" size="sm" onClick={onUpload}>
+      <Button variant="outline" size="sm" onClick={onUpload} disabled={isTrashView}>
         <Upload className="h-4 w-4 mr-2" />
         Upload
       </Button>
@@ -72,38 +78,53 @@ export function Toolbar({
         Copy
       </Button>
 
-      <Button variant="outline" size="sm" onClick={onCut} disabled={selectedItems.length === 0}>
+      <Button variant="outline" size="sm" onClick={onCut} disabled={selectedItems.length === 0 || isTrashView}>
         <Scissors className="h-4 w-4 mr-2" />
         Cut
       </Button>
 
-      <Button variant="outline" size="sm" onClick={onPaste} disabled={!canPaste}>
+      <Button variant="outline" size="sm" onClick={onPaste} disabled={!canPaste || isTrashView}>
         <Clipboard className="h-4 w-4 mr-2" />
         Paste
       </Button>
 
       <div className="h-6 border-l mx-1"></div>
 
-      <Button variant="outline" size="sm" onClick={onRename} disabled={selectedItems.length !== 1}>
+      <Button variant="outline" size="sm" onClick={onRename} disabled={selectedItems.length !== 1 || isTrashView}>
         <Pencil className="h-4 w-4 mr-2" />
         Rename
       </Button>
 
       <Button variant="outline" size="sm" onClick={onDelete} disabled={selectedItems.length === 0}>
         <Trash2 className="h-4 w-4 mr-2" />
-        Delete
+        {isTrashView ? "Delete Permanently" : "Move to Trash"}
       </Button>
 
-      <Button variant="outline" size="sm" onClick={onDownload} disabled={selectedItems.length === 0}>
-        <Download className="h-4 w-4 mr-2" />
-        Download
-      </Button>
+      {isTrashView ? (
+        <>
+          <Button variant="outline" size="sm" onClick={onRestore} disabled={selectedItems.length === 0}>
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Restore
+          </Button>
+          <Button variant="outline" size="sm" onClick={onEmptyTrash}>
+            <Trash2 className="h-4 w-4 mr-2" />
+            Empty Trash
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button variant="outline" size="sm" onClick={onDownload} disabled={selectedItems.length === 0}>
+            <Download className="h-4 w-4 mr-2" />
+            Download
+          </Button>
 
-      {isImageSelected && (
-        <Button variant="outline" size="sm" onClick={onResizeImage}>
-          <ImageIcon className="h-4 w-4 mr-2" />
-          Resize/Edit
-        </Button>
+          {isImageSelected && (
+            <Button variant="outline" size="sm" onClick={onResizeImage}>
+              <ImageIcon className="h-4 w-4 mr-2" />
+              Resize/Edit
+            </Button>
+          )}
+        </>
       )}
 
       <div className="ml-auto flex items-center gap-2">

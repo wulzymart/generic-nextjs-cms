@@ -836,5 +836,96 @@ export function createS3Adapter(config: S3Config): StorageAdapter {
     downloadMultipleFiles,
     listAllFolders,
     uploadFile,
+    // Trash operations
+    moveToTrash: async (items: FileItem[]) => {
+      for (const item of items) {
+        try {
+          // Copy to .trash/ with timestamp
+          const timestamp = Date.now();
+          const trashKey = `.trash/${timestamp}-${item.name}`;
+          
+          const itemKey = item.path.startsWith('/') ? item.path.slice(1) : item.path;
+          
+          await s3Client.send(new CopyObjectCommand({
+            Bucket: bucketName,
+            CopySource: `${bucketName}/${itemKey}`,
+            Key: trashKey,
+          }));
+          
+          // Delete original
+          await s3Client.send(new DeleteObjectCommand({
+            Bucket: bucketName,
+            Key: itemKey,
+          }));
+          
+          console.log(`Moved ${item.name} to trash`);
+        } catch (error) {
+          console.error('Error moving to trash:', error);
+          throw new Error('Failed to move to trash');
+        }
+      }
+    },
+    restoreFromTrash: async (items: FileItem[]) => {
+      console.warn('Restore from trash not fully implemented for S3. Manual restoration required.');
+      // Would need to track original paths in metadata or database
+      throw new Error('Restore not implemented for S3 adapter');
+    },
+    permanentlyDelete: async (items: FileItem[]) => {
+      for (const item of items) {
+        const key = item.path.startsWith('/') ? item.path.slice(1) : item.path;
+        await s3Client.send(new DeleteObjectCommand({
+          Bucket: bucketName,
+          Key: key,
+        }));
+      }
+    },
+    listTrashedItems: async () => {
+      const command = new ListObjectsV2Command({
+        Bucket: bucketName,
+        Prefix: '.trash/',
+      });
+      
+      const response = await s3Client.send(command);
+      const files: FileItem[] = [];
+      
+      if (response.Contents) {
+        for (const object of response.Contents) {
+          if (object.Key && object.Size !== undefined) {
+            const url = await getSignedUrlForObject(object.Key);
+            files.push({
+              id: object.Key,
+              name: object.Key.replace('.trash/', ''),
+              path: `/${object.Key}`,
+              type: getFileType(object.Key),
+              size: object.Size,
+              modified: object.LastModified?.toISOString() || new Date().toISOString(),
+              url,
+            });
+          }
+        }
+      }
+      
+      return { files, folders: [] };
+    },
+    emptyTrash: async () => {
+      // List all objects in .trash/
+      const command = new ListObjectsV2Command({
+        Bucket: bucketName,
+        Prefix: '.trash/',
+      });
+      
+      const response = await s3Client.send(command);
+      
+      if (response.Contents) {
+        for (const object of response.Contents) {
+          if (object.Key) {
+            await s3Client.send(new DeleteObjectCommand({
+              Bucket: bucketName,
+              Key: object.Key,
+            }));
+          }
+        }
+      }
+    },
   };
 }

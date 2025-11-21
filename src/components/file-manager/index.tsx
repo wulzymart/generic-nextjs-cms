@@ -65,6 +65,7 @@ export function FileManager({
   const [allFolders, setAllFolders] = useState<FileItem[]>([]);
   const [previewFile, setPreviewFile] = useState<FileItem | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isTrashView, setIsTrashView] = useState(false);
 
   const [files, setFiles] = useState<FileItem[]>([]);
   const [folders, setFolders] = useState<any[]>([]);
@@ -83,10 +84,15 @@ export function FileManager({
     setError(null);
 
     try {
-      const result = await storageAdapter.listObjects(
-        currentPath,
-        allowedFileTypes
-      );
+      let result;
+      if (isTrashView) {
+        result = await storageAdapter.listTrashedItems();
+      } else {
+        result = await storageAdapter.listObjects(
+          currentPath,
+          allowedFileTypes
+        );
+      }
       setFiles(result.files);
       setFolders(result.folders);
     } catch (err) {
@@ -129,7 +135,7 @@ export function FileManager({
     if (storageAdapter) {
       loadFiles();
     }
-  }, [currentPath, storageAdapter]);
+  }, [currentPath, storageAdapter, isTrashView]);
 
   useEffect(() => {
     if (storageAdapter) {
@@ -237,6 +243,112 @@ export function FileManager({
         }`,{
        
         description: `Failed to delete items: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        className: "text-white bg-red-500",
+      });
+    }
+  };
+
+  const handleMoveToTrash = async () => {
+    if (!storageAdapter) {
+      toast("Storage adapter is not initialized", {
+        description: "Storage adapter is not initialized",
+        className: "text-white bg-red-500",
+      });
+      return;
+    }
+
+    if (selectedItems.length === 0) return;
+
+    try {
+      await storageAdapter.moveToTrash(selectedItems);
+      setSelectedItems([]);
+      loadFiles();
+      loadAllFolders();
+
+      toast(`${selectedItems.length} item(s) moved to trash`);
+    } catch (error) {
+      toast(`Failed to move items to trash: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`, {
+        description: `Failed to move items to trash: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        className: "text-white bg-red-500",
+      });
+    }
+  };
+
+  const handleRestoreFromTrash = async () => {
+    if (!storageAdapter || !isTrashView) return;
+    if (selectedItems.length === 0) return;
+
+    try {
+      await storageAdapter.restoreFromTrash(selectedItems);
+      setSelectedItems([]);
+      loadFiles();
+      loadAllFolders();
+
+      toast(`${selectedItems.length} item(s) restored successfully`);
+    } catch (error) {
+      toast(`Failed to restore items: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`, {
+        description: `Failed to restore items: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        className: "text-white bg-red-500",
+      });
+    }
+  };
+
+  const handlePermanentDelete = async () => {
+    if (!storageAdapter || !isTrashView) return;
+    if (selectedItems.length === 0) return;
+
+    const confirmed = confirm(
+      `Are you sure you want to permanently delete ${selectedItems.length} item(s)? This action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      await storageAdapter.permanentlyDelete(selectedItems);
+      setSelectedItems([]);
+      loadFiles();
+
+      toast(`${selectedItems.length} item(s) permanently deleted`);
+    } catch (error) {
+      toast(`Failed to permanently delete items: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`, {
+        description: `Failed to permanently delete items: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`,
+        className: "text-white bg-red-500",
+      });
+    }
+  };
+
+  const handleEmptyTrash = async () => {
+    if (!storageAdapter || !isTrashView) return;
+
+    const confirmed = confirm(
+      "Are you sure you want to empty the trash? All items will be permanently deleted. This action cannot be undone."
+    );
+    if (!confirmed) return;
+
+    try {
+      await storageAdapter.emptyTrash();
+      setSelectedItems([]);
+      loadFiles();
+
+      toast("Trash emptied successfully");
+    } catch (error) {
+      toast(`Failed to empty trash: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`, {
+        description: `Failed to empty trash: ${
           error instanceof Error ? error.message : "Unknown error"
         }`,
         className: "text-white bg-red-500",
@@ -508,7 +620,7 @@ export function FileManager({
       <Toolbar
         selectedItems={selectedItems}
         onCreateFolder={() => setIsCreateFolderOpen(true)}
-        onDelete={handleDelete}
+        onDelete={isTrashView ? handlePermanentDelete : handleMoveToTrash}
         onRename={() => {
           if (selectedItems.length === 1) {
             setRenameValue(selectedItems[0].name);
@@ -532,6 +644,9 @@ export function FileManager({
         onPaste={handlePaste}
         canPaste={!!clipboard}
         onDownload={handleDownload}
+        isTrashView={isTrashView}
+        onRestore={handleRestoreFromTrash}
+        onEmptyTrash={handleEmptyTrash}
       />
 
       <div className="flex-1 overflow-hidden">
@@ -541,9 +656,14 @@ export function FileManager({
               <ResizablePanel defaultSize={20} minSize={15} maxSize={30}>
                 <div className="h-full overflow-auto border-r">
                   <FolderTree
-                    folders={allFolders}
+                    folders={allFolders.filter(folder => !folder.path.startsWith('.trash'))}
                     currentPath={currentPath}
-                    onSelectFolder={handlePathChange}
+                    onSelectFolder={(path) => {
+                      setIsTrashView(false);
+                      handlePathChange(path);
+                    }}
+                    isTrashView={isTrashView}
+                    onSelectTrash={() => setIsTrashView(true)}
                   />
                 </div>
               </ResizablePanel>
@@ -615,7 +735,7 @@ export function FileManager({
               setContextMenuPosition(null);
             }
           }}
-          onDelete={handleDelete}
+          onDelete={isTrashView ? handlePermanentDelete : handleMoveToTrash}
           onCopy={handleCopy}
           onCut={handleCut}
           onPaste={handlePaste}
@@ -630,6 +750,8 @@ export function FileManager({
               setContextMenuPosition(null);
             }
           }}
+          isTrashView={isTrashView}
+          onRestore={handleRestoreFromTrash}
         />
       )}
 

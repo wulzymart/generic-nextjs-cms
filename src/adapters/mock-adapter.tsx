@@ -489,6 +489,34 @@ export function createMockAdapter(): StorageAdapter {
     downloadMultipleFiles,
     listAllFolders,
     uploadFile,
+    // Trash operations
+    moveToTrash: async (items: FileItem[]) => {
+      console.log("Mock: Move to trash", items);
+      for (const item of items) {
+        // Simulate moving to trash
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    },
+    restoreFromTrash: async (items: FileItem[]) => {
+      console.log("Mock: Restore from trash", items);
+      for (const item of items) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    },
+    permanentlyDelete: async (items: FileItem[]) => {
+      console.log("Mock: Permanently delete", items);
+      for (const item of items) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    },
+    listTrashedItems: async () => {
+      console.log("Mock: List trashed items");
+      return { files: [], folders: [] };
+    },
+    emptyTrash: async () => {
+      console.log("Mock: Empty trash");
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    },
   }
 }
 

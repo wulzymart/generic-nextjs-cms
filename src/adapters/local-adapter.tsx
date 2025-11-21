@@ -177,5 +177,32 @@ export function createLocalAdapter(): StorageAdapter {
     downloadMultipleFiles,
     listAllFolders,
     uploadFile: uploadFileAdapter,
+    // Trash operations
+    moveToTrash: async (items: FileItem[]) => {
+      const { moveToTrash: moveToTrashAction } = await import("@/server/actions/file-manager");
+      for (const item of items) {
+        await moveToTrashAction(item.path);
+      }
+    },
+    restoreFromTrash: async (items: FileItem[]) => {
+      const { restoreFromTrash: restoreAction } = await import("@/server/actions/file-manager");
+      for (const item of items) {
+        await restoreAction(item.path);
+      }
+    },
+    permanentlyDelete: async (items: FileItem[]) => {
+      const { permanentlyDelete: deleteAction } = await import("@/server/actions/file-manager");
+      for (const item of items) {
+        await deleteAction(item.path);
+      }
+    },
+    listTrashedItems: async () => {
+      const { listTrashedItems: listAction } = await import("@/server/actions/file-manager");
+      return await listAction();
+    },
+    emptyTrash: async () => {
+      const { emptyTrash: emptyAction } = await import("@/server/actions/file-manager");
+      await emptyAction();
+    },
   };
 }

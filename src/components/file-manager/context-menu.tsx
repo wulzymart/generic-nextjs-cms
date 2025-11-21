@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import type { FileItem } from "./index"
-import { Copy, Scissors, Clipboard, Trash2, Pencil, ExternalLink, Download, ImageIcon, Eye } from "lucide-react"
+import { Copy, Scissors, Clipboard, Trash2, Pencil, ExternalLink, Download, ImageIcon, Eye, RefreshCw } from "lucide-react"
 
 interface ContextMenuProps {
   position: { x: number; y: number }
@@ -18,6 +18,8 @@ interface ContextMenuProps {
   canPaste: boolean
   onDownload: () => void
   onResizeImage: () => void
+  isTrashView?: boolean
+  onRestore?: () => void
 }
 
 export function ContextMenu({
@@ -34,6 +36,8 @@ export function ContextMenu({
   canPaste,
   onDownload,
   onResizeImage,
+  isTrashView = false,
+  onRestore,
 }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -112,50 +116,66 @@ export function ContextMenu({
         Copy {multipleSelected ? `(${selectedItems.length})` : ""}
       </button>
 
-      <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onCut}>
-        <Scissors size={16} className="mr-2" />
-        Cut {multipleSelected ? `(${selectedItems.length})` : ""}
-      </button>
+      {isTrashView ? (
+        <>
+          <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onRestore}>
+            <RefreshCw size={16} className="mr-2" />
+            Restore {multipleSelected ? `(${selectedItems.length})` : ""}
+          </button>
 
-      <button
-        className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center"
-        onClick={onPaste}
-        disabled={!canPaste}
-      >
-        <Clipboard size={16} className="mr-2" />
-        Paste
-      </button>
+          <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center text-red-600" onClick={onDelete}>
+            <Trash2 size={16} className="mr-2" />
+            Delete Permanently {multipleSelected ? `(${selectedItems.length})` : ""}
+          </button>
+        </>
+      ) : (
+        <>
+          <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onCut}>
+            <Scissors size={16} className="mr-2" />
+            Cut {multipleSelected ? `(${selectedItems.length})` : ""}
+          </button>
 
-      <hr className="my-1 border-muted" />
+          <button
+            className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center"
+            onClick={onPaste}
+            disabled={!canPaste}
+          >
+            <Clipboard size={16} className="mr-2" />
+            Paste
+          </button>
 
-      <button
-        className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center"
-        onClick={onRename}
-        disabled={multipleSelected}
-      >
-        <Pencil size={16} className="mr-2" />
-        Rename
-      </button>
+          <hr className="my-1 border-muted" />
 
-      <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onDelete}>
-        <Trash2 size={16} className="mr-2" />
-        Delete {multipleSelected ? `(${selectedItems.length})` : ""}
-      </button>
+          <button
+            className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center"
+            onClick={onRename}
+            disabled={multipleSelected}
+          >
+            <Pencil size={16} className="mr-2" />
+            Rename
+          </button>
 
-      <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onDownload}>
-        <Download size={16} className="mr-2" />
-        Download {multipleSelected ? `(${selectedItems.length})` : ""}
-      </button>
+          <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onDelete}>
+            <Trash2 size={16} className="mr-2" />
+            Move to Trash {multipleSelected ? `(${selectedItems.length})` : ""}
+          </button>
 
-      {isImage && (
-        <button
-          className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center"
-          onClick={onResizeImage}
-          disabled={multipleSelected}
-        >
-          <ImageIcon size={16} className="mr-2" />
-          Resize/Edit Image
-        </button>
+          <button className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center" onClick={onDownload}>
+            <Download size={16} className="mr-2" />
+            Download {multipleSelected ? `(${selectedItems.length})` : ""}
+          </button>
+
+          {isImage && (
+            <button
+              className="w-full text-left px-3 py-1.5 hover:bg-muted flex items-center"
+              onClick={onResizeImage}
+              disabled={multipleSelected}
+            >
+              <ImageIcon size={16} className="mr-2" />
+              Resize/Edit Image
+            </button>
+          )}
+        </>
       )}
     </div>
   )

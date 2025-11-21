@@ -2,7 +2,7 @@
 
 import { db } from "@/db";
 import { media } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, like } from "drizzle-orm";
 import fs from "fs/promises";
 import path from "path";
 import { revalidatePath } from "next/cache";
@@ -50,6 +50,11 @@ export async function listFiles(dirPath: string): Promise<{ files: FileItem[]; f
     const folders: FolderItem[] = [];
 
     for (const item of items) {
+      // Skip .trash folder
+      if (item.name === '.trash') {
+        continue;
+      }
+      
       const itemPath = path.join(dirPath, item.name);
       const itemFullPath = path.join(fullPath, item.name);
       const stats = await fs.stat(itemFullPath);
@@ -373,5 +378,171 @@ function getMimeType(extension: string): string {
     ".mp4": "video/mp4",
   };
   return mimeTypes[extension] || "application/octet-stream";
+}
+
+// Trash Operations
+
+export async function moveToTrash(filePath: string, userId?: string) {
+  try {
+    const fullPath = getSafePath(filePath);
+    
+    // Create trash directory if it doesn't exist
+    const trashDir = getSafePath('.trash');
+    await fs.mkdir(trashDir, { recursive: true });
+    
+    // Generate unique trash path with timestamp
+    const fileName = path.basename(filePath);
+    const timestamp = Date.now();
+    const trashPath = path.join('.trash', `${timestamp}-${fileName}`);
+    const trashFullPath = getSafePath(trashPath);
+    
+    // Move file to trash
+    await fs.rename(fullPath, trashFullPath);
+    
+    // Update database
+    await db.update(media)
+      .set({
+        deletedAt: new Date(),
+        deletedBy: userId || null,
+        originalPath: filePath,
+        path: trashPath,
+        updatedAt: new Date(),
+      })
+      .where(eq(media.path, filePath));
+      
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error moving to trash:", error);
+    throw new Error("Failed to move to trash");
+  }
+}
+
+export async function restoreFromTrash(trashPath: string) {
+  try {
+    const trashFullPath = getSafePath(trashPath);
+    
+    // Get original path from DB
+    const [mediaItem] = await db.select()
+      .from(media)
+      .where(eq(media.path, trashPath));
+      
+    if (!mediaItem?.originalPath) {
+      throw new Error("Cannot restore: original path not found");
+    }
+    
+    const originalFullPath = getSafePath(mediaItem.originalPath);
+    
+    // Ensure parent directory exists
+    const parentDir = path.dirname(originalFullPath);
+    await fs.mkdir(parentDir, { recursive: true });
+    
+    // Move file back to original location
+    await fs.rename(trashFullPath, originalFullPath);
+    
+    // Update database
+    await db.update(media)
+      .set({
+        deletedAt: null,
+        deletedBy: null,
+        path: mediaItem.originalPath,
+        originalPath: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(media.path, trashPath));
+      
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error restoring from trash:", error);
+    throw new Error("Failed to restore from trash");
+  }
+}
+
+export async function permanentlyDelete(trashPath: string) {
+  try {
+    const fullPath = getSafePath(trashPath);
+    
+    // Delete file
+    await fs.unlink(fullPath);
+    
+    // Delete from database
+    await db.delete(media).where(eq(media.path, trashPath));
+    
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error permanently deleting:", error);
+    throw new Error("Failed to permanently delete");
+  }
+}
+
+export async function listTrashedItems(): Promise<{ files: FileItem[]; folders: FolderItem[] }> {
+  try {
+    const trashDir = getSafePath('.trash');
+    
+    // Ensure trash directory exists
+    try {
+      await fs.access(trashDir);
+    } catch {
+      await fs.mkdir(trashDir, { recursive: true });
+      return { files: [], folders: [] };
+    }
+    
+    const items = await fs.readdir(trashDir, { withFileTypes: true });
+    const files: FileItem[] = [];
+    
+    for (const item of items) {
+      if (item.isFile()) {
+        const itemPath = path.join('.trash', item.name);
+        const itemFullPath = path.join(trashDir, item.name);
+        const stats = await fs.stat(itemFullPath);
+        
+        // Get metadata from DB
+        const [mediaItem] = await db.select()
+          .from(media)
+          .where(eq(media.path, itemPath));
+        
+        const extension = path.extname(item.name).toLowerCase();
+        const type = getMimeType(extension);
+        const url = `/api/media${itemPath}`;
+        
+        files.push({
+          id: mediaItem?.id || `file-${itemPath}`,
+          name: item.name,
+          path: itemPath,
+          type: mediaItem?.type || type,
+          size: stats.size,
+          modified: stats.mtime.toISOString(),
+          url,
+          deletedAt: mediaItem?.deletedAt?.toISOString(),
+          deletedBy: mediaItem?.deletedBy || undefined,
+          originalPath: mediaItem?.originalPath || undefined,
+        });
+      }
+    }
+    
+    return { files, folders: [] };
+  } catch (error) {
+    console.error("Error listing trashed items:", error);
+    throw new Error("Failed to list trashed items");
+  }
+}
+
+export async function emptyTrash() {
+  try {
+    const trashDir = getSafePath('.trash');
+    
+    // Delete all files in trash directory
+    await fs.rm(trashDir, { recursive: true, force: true });
+    
+    // Delete all trashed items from database
+    await db.delete(media).where(like(media.path, '.trash/%'));
+    
+    // Recreate empty trash directory
+    await fs.mkdir(trashDir, { recursive: true });
+    
+    revalidatePath("/admin/file-manager");
+  } catch (error) {
+    console.error("Error emptying trash:", error);
+    throw new Error("Failed to empty trash");
+  }
 }
 

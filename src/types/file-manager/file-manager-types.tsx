@@ -7,6 +7,9 @@ export interface FileItem {
   modified: string;
   url: string;
   thumbnailUrl?: string;
+  deletedAt?: string;
+  deletedBy?: string;
+  originalPath?: string;
 }
 
 export interface FolderItem {
@@ -68,6 +71,12 @@ export interface StorageAdapter {
     path: string,
     onProgress: (progress: number) => void
   ) => Promise<FileItem>;
+  // Trash operations
+  moveToTrash: (items: FileItem[]) => Promise<void>;
+  restoreFromTrash: (items: FileItem[]) => Promise<void>;
+  permanentlyDelete: (items: FileItem[]) => Promise<void>;
+  listTrashedItems: () => Promise<{ files: FileItem[]; folders: FolderItem[] }>;
+  emptyTrash: () => Promise<void>;
 }
 
 export type FileManagerProps = {

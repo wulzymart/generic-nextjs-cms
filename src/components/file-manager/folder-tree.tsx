@@ -3,13 +3,15 @@
 import type React from "react"
 
 import { useState, useEffect } from "react"
-import { ChevronRight, ChevronDown, Folder, FolderOpen } from "lucide-react"
+import { ChevronRight, ChevronDown, Folder, FolderOpen, Trash2 } from "lucide-react"
 import type { FileItem } from "./index"
 
 interface FolderTreeProps {
   folders: FileItem[]
   currentPath: string
   onSelectFolder: (path: string) => void
+  isTrashView?: boolean
+  onSelectTrash?: () => void
 }
 
 interface FolderNode {
@@ -19,7 +21,7 @@ interface FolderNode {
   children: FolderNode[]
 }
 
-export function FolderTree({ folders, currentPath, onSelectFolder }: FolderTreeProps) {
+export function FolderTree({ folders, currentPath, onSelectFolder, isTrashView = false, onSelectTrash }: FolderTreeProps) {
   const [folderTree, setFolderTree] = useState<FolderNode>({ id: "root", name: "Root", path: "/", children: [] })
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set(["/"])) // Root is expanded by default
 
@@ -152,6 +154,17 @@ export function FolderTree({ folders, currentPath, onSelectFolder }: FolderTreeP
     <div className="p-2">
       <div className="text-sm font-medium mb-2">Folders</div>
       {renderFolderNode(folderTree)}
+      <div className="mt-2 pt-2 border-t">
+        <div
+          className={`flex items-center py-1 px-2 cursor-pointer hover:bg-muted ${
+            isTrashView ? "bg-muted font-medium" : ""
+          }`}
+          onClick={onSelectTrash}
+        >
+          <Trash2 size={16} className="mr-2 text-red-500" />
+          <span className="truncate">Trash</span>
+        </div>
+      </div>
     </div>
   )
 }
