@@ -207,8 +207,16 @@ export function FileUploader({
 
       if (allSuccessful && onUploadComplete) {
 
-        onUploadComplete();
+      if (allSuccessful && onUploadComplete) {
+        // Get the list of successfully uploaded files
+        // Since we don't have the full FileItem objects here (they are returned by uploadFile but not stored in a way we can easily access all of them at once without refactoring),
+        // we will rely on the fact that the parent component might reload the file list.
+        // However, to support the article form integration, we should try to collect the uploaded items.
+        // The uploadedFiles prop is an array that gets populated.
+        
+        onUploadComplete(uploadedFiles);
         setFiles([]);
+      }
       }
     }
   };

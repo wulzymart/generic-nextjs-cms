@@ -102,7 +102,7 @@ export interface FileSelectorProps {
 export interface FileUploaderProps {
   storageAdapter: StorageAdapter;
   currentPath?: string;
-  onUploadComplete?: () => void;
+  onUploadComplete?: (files?: FileItem[]) => void;
   maxFileSize?: number;
   allowedFileTypes?: string[];
   className?: string;

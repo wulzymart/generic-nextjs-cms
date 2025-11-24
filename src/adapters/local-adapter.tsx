@@ -206,3 +206,5 @@ export function createLocalAdapter(): StorageAdapter {
     },
   };
 }
+
+export const localAdapter = createLocalAdapter();

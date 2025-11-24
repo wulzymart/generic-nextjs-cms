@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 
 /* Theme preset styles: these override CSS variables based on the selected data-theme-preset */
@@ -158,6 +159,31 @@ These serve as the fallback; there is no separate default.css file. */
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* Custom prose heading styles */
+  .prose h4 {
+    @apply text-lg font-semibold mt-6 mb-2;
+  }
+  .prose h5 {
+    @apply text-base font-semibold mt-6 mb-2;
+  }
+  .prose h6 {
+    @apply text-sm font-medium mt-6 mb-2 tracking-wide;
+  }
+
+  /* Custom prose table styles */
+  .prose table {
+    @apply w-full border-collapse my-6;
+  }
+  .prose th {
+    @apply border border-border bg-muted/50 px-4 py-2 text-left font-bold;
+  }
+  .prose td {
+    @apply border border-border px-4 py-2;
+  }
+  .prose tr:hover {
+    @apply bg-muted/20;
   }
 }
 

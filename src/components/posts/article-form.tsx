@@ -15,19 +15,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { renderToHTMLString, renderToMarkdown, renderToReactElement } from '@tiptap/static-renderer'
 import { Article } from "@/server/actions/articles";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { createArticle, updateArticle } from "@/server/actions/articles";
-import { Loader2, Check, ChevronsUpDown, X } from "lucide-react";
+import { Loader2, Check, ChevronsUpDown, X, Image as ImageIcon, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Command,
@@ -43,6 +37,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FileSelector } from "@/components/file-manager/file-selector";
+import { FileUploader } from "@/components/file-manager/file-uploader";
+import { localAdapter } from "@/adapters/local-adapter";
+import { Editor, extensions } from "@/components/editor/editor";
+import { FileItem } from "@/types/file-manager/file-manager-types";
 
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
@@ -55,9 +60,7 @@ const formSchema = z.object({
   slug: z.string().min(2, {
     message: "Slug must be at least 2 characters.",
   }),
-  content: z.string().min(10, {
-    message: "Content must be at least 10 characters.",
-  }),
+  content: z.any(),
   excerpt: z.string().optional(),
   categoryIds: z.array(z.string()),
   featuredImage: z.string().optional(),
@@ -78,13 +81,53 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [action, setAction] = useState<"DRAFT" | "PUBLISH" | "SCHEDULE" | "SUBMIT_REVIEW">("DRAFT");
+  const [isSelectorOpen, setIsSelectorOpen] = useState(false);
+  const [isUploaderOpen, setIsUploaderOpen] = useState(false);
+  const [uploadedFiles, setUploadedFiles] = useState<FileItem[]>([]);
+
+  const handleImageSelect = (files: string[]) => {
+    // FileSelector returns array of paths/urls. 
+    // Since we want the URL, and FileSelector usually returns paths or IDs depending on implementation,
+    // let's assume it returns the full URL or path we can use.
+    // Based on FileSelector implementation, it calls onSelect with string[].
+    if (files.length > 0) {
+        // We need to ensure we get a usable URL. 
+        // If the selector returns just the path, we might need to prepend /api/media
+        // But let's assume the selector returns what we need or we can just use the path.
+        // Actually, looking at FileSelector, it passes file.url or file.path.
+        // Let's update the form value.
+        form.setValue("featuredImage", files[0], { shouldDirty: true });
+        setIsSelectorOpen(false);
+    }
+  };
+
+  const handleUploadComplete = (files?: FileItem[]) => {
+    if (files && files.length > 0) {
+      form.setValue("featuredImage", files[0].url, { shouldDirty: true });
+      setIsUploaderOpen(false);
+      toast.success("Image uploaded and selected");
+    }
+  };
+
+  const getDefaultContent = () => {
+    if (!initialData?.content) return "";
+    try {
+      const parsed = JSON.parse(initialData.content);
+      if (parsed && typeof parsed === "object" && parsed.type === "doc") {
+        return parsed;
+      }
+    } catch (e) {
+      // Not JSON, return as string
+    }
+    return initialData.content;
+  };
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: initialData?.title || "",
       slug: initialData?.slug || "",
-      content: initialData?.content || "",
+      content: getDefaultContent(),
       excerpt: initialData?.excerpt || "",
       categoryIds: initialData?.categories?.map((c) => c.category.id) || [],
       featuredImage: initialData?.featuredImage || "",
@@ -95,11 +138,13 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
       scheduledAt: initialData?.scheduledAt ? new Date(initialData.scheduledAt) : undefined,
     },
   });
+  const content = form.watch("content");
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      const data = { ...values, action };
+      const contentToSave = typeof values.content === "object" ? JSON.stringify(values.content) : values.content;
+      const data = { ...values, content: contentToSave, action };
       if (initialData) {
         await updateArticle(initialData.id, data);
         toast.success("Article updated successfully");
@@ -125,6 +170,7 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
   };
 
   return (
+    <>
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -161,23 +207,24 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="content"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Content <span className="text-destructive">*</span></FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Write your article content here..."
-                      className="min-h-[300px]"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+
+              <FormField
+                control={form.control}
+                name="content"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Content <span className="text-destructive">*</span></FormLabel>
+                    <FormControl>
+                      <Editor 
+                        value={field.value} 
+                        onChange={field.onChange} 
+                        placeholder="Write your article content here..."
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             <FormField
               control={form.control}
               name="excerpt"
@@ -423,6 +470,10 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
                     <FormControl>
                       <div className="flex flex-col gap-2">
                         <Input placeholder="Image URL (placeholder)" {...field} />
+                        <div className="grid grid-cols-2">
+                          <Button type="button" variant="outline" onClick={() => setIsUploaderOpen(true)}>Upload</Button>
+                          <Button type="button" variant="outline" onClick={() => setIsSelectorOpen(true)}>Select</Button>
+                        </div>
                         {field.value && (
                           <div className="relative aspect-video w-full overflow-hidden rounded-lg border bg-muted">
                              {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -504,5 +555,37 @@ export function ArticleForm({ initialData, categories, canPublish }: ArticleForm
         </div>
       </form>
     </Form>
+
+      <Dialog open={isSelectorOpen} onOpenChange={setIsSelectorOpen}>
+        <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+            <DialogHeader>
+                <DialogTitle>Select Featured Image</DialogTitle>
+            </DialogHeader>
+            <div className="flex-1 min-h-0 overflow-hidden">
+                <FileSelector 
+                    storageAdapter={localAdapter}
+                    onSelect={handleImageSelect}
+                    fileTypes={["image/jpeg", "image/png", "image/webp", "image/gif"]}
+                    rootFolder="/"
+                    className="h-full"
+                />
+            </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isUploaderOpen} onOpenChange={setIsUploaderOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Upload Featured Image</DialogTitle>
+            </DialogHeader>
+            <FileUploader 
+                storageAdapter={localAdapter}
+                onUploadComplete={handleUploadComplete}
+                allowedFileTypes={["image/jpeg", "image/png", "image/webp", "image/gif"]}
+                uploadedFiles={uploadedFiles}
+            />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
