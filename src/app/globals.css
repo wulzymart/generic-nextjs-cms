@@ -1,17 +1,13 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 @import "tw-animate-css";
-
-/* Theme preset styles: these override CSS variables based on the selected data-theme-preset */
-@import "../styles/presets/brutalist.css";
-@import "../styles/presets/soft-pop.css";
-@import "../styles/presets/tangerine.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -41,156 +37,149 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+
+  /* Penpot Utility Colors */
+  --color-warning: var(--color-warning);
+  --color-magic-mint: var(--color-magic-mint);
+  --color-danger: var(--color-danger);
+  --color-success: var(--color-success);
+  --color-aqua: var(--color-aqua);
+  --color-steelblue: var(--color-steelblue);
+  --color-blue-brand: var(--color-blue-brand);
+  --color-blue-soft: var(--color-blue-soft);
+  --color-blue-light: var(--color-blue-light);
+  --color-blue-border: var(--color-blue-border);
+  --color-tropical-blue: var(--color-tropical-blue);
+  --color-lime: var(--color-lime);
+  --color-grey: var(--color-grey);
+  --color-light: var(--color-light);
+  --color-dark-brand: var(--color-dark-brand);
+  --color-dark-deep: var(--color-dark-deep);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Default theme styles (used when no data-theme-preset is set or when 'default' is selected).
-These serve as the fallback; there is no separate default.css file. */
 :root {
   --radius: 0.625rem;
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.3211 0 0);
-  --chart-2: oklch(0.4495 0 0);
-  --chart-3: oklch(0.5693 0 0);
-  --chart-4: oklch(0.6830 0 0);
-  --chart-5: oklch(0.7921 0 0);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: #ffffff;
+  --foreground: #102d47;
+
+  --card: #ffffff;
+  --card-foreground: #102d47;
+
+  --popover: #ffffff;
+  --popover-foreground: #102d47;
+
+  --primary: #2f73f2;
+  --primary-foreground: #ffffff;
+
+  --secondary: #ebf8ff;
+  --secondary-foreground: #102d47;
+
+  --muted: #f1f5f9; /* Fallback or derive from Black-5 */
+  --muted-foreground: #547593; /* Grey */
+
+  --accent: #d9f5ff; /* Blue Border */
+  --accent-foreground: #102d47;
+
+  --destructive: #dc3545;
+  --destructive-foreground: #ffffff;
+
+  --border: #d9f5ff; /* Blue Border */
+  --input: #d9f5ff;
+  --ring: #2f73f2;
+
+  --chart-1: #2f73f2; /* Blue */
+  --chart-2: #46c4ff; /* Aqua */
+  --chart-3: #a0f0e3; /* Magic Mint */
+  --chart-4: #fab446; /* Warning */
+  --chart-5: #c6eb77; /* Lime */
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #102d47;
+  --sidebar-primary: #2f73f2;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ebf8ff;
+  --sidebar-accent-foreground: #102d47;
+  --sidebar-border: #d9f5ff;
+  --sidebar-ring: #2f73f2;
+
+  /* Penpot Design Colors (Referenced) */
+  --color-warning: #fab446;
+  --color-magic-mint: #a0f0e3;
+  --color-danger: #dc3545;
+  --color-success: #3cd278;
+  --color-aqua: #46c4ff;
+  --color-steelblue: #3c86ad;
+  --color-blue-brand: #2f73f2;
+  --color-blue-soft: #526fa3;
+  --color-blue-light: #ebf8ff;
+  --color-blue-border: #d9f5ff;
+  --color-tropical-blue: #cad7fd;
+  --color-lime: #c6eb77;
+  --color-grey: #547593;
+  --color-light: #668199;
+  --color-dark-brand: #102d47;
+  --color-dark-deep: #08162b;
+
+  /* Opacity Variants */
+  --color-black-20: rgba(0, 0, 0, 0.2);
+  --color-white-5: rgba(255, 255, 255, 0.05);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.9521 0 0);
-  --chart-2: oklch(0.8576 0 0);
-  --chart-3: oklch(0.7572 0 0);
-  --chart-4: oklch(0.6534 0 0);
-  --chart-5: oklch(0.5452 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
+  --background: #08162b; /* Dark Deep */
+  --foreground: #ffffff;
 
-@layer utilities {
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-2xs {
-    box-shadow: var(--shadow-2xs);
-  }
+  --card: #102d47; /* Dark Brand */
+  --card-foreground: #ffffff;
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-xs {
-    box-shadow: var(--shadow-xs);
-  }
+  --popover: #102d47;
+  --popover-foreground: #ffffff;
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-sm {
-    box-shadow: var(--shadow-sm);
-  }
+  --primary: #2f73f2;
+  --primary-foreground: #ffffff;
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow {
-    box-shadow: var(--shadow);
-  }
+  --secondary: #3c86ad; /* Steelblue */
+  --secondary-foreground: #ffffff;
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-md {
-    box-shadow: var(--shadow-md);
-  }
+  --muted: #1e293b;
+  --muted-foreground: #668199; /* Light */
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-lg {
-    box-shadow: var(--shadow-lg);
-  }
+  --accent: #102d47;
+  --accent-foreground: #ffffff;
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-xl {
-    box-shadow: var(--shadow-xl);
-  }
+  --destructive: #dc3545; /* Darker red? Or keep same? */
+  --destructive-foreground: #ffffff;
 
-  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-2xl {
-    box-shadow: var(--shadow-2xl);
-  }
+  --border: rgba(255, 255, 255, 0.1); /* White-10 */
+  --input: rgba(255, 255, 255, 0.1);
+  --ring: #2f73f2;
+
+  --chart-1: #46c4ff; /* Aqua - brighter for dark mode? */
+  --chart-2: #3cd278; /* Success */
+  --chart-3: #fab446;
+  --chart-4: #a0f0e3;
+  --chart-5: #c6eb77;
+
+  --sidebar: #08162b;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #2f73f2;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #102d47;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.1);
+  --sidebar-ring: #2f73f2;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-
   body {
     @apply bg-background text-foreground;
   }
-
-  /* Custom prose heading styles */
-  .prose h4 {
-    @apply text-lg font-semibold mt-6 mb-2;
-  }
-  .prose h5 {
-    @apply text-base font-semibold mt-6 mb-2;
-  }
-  .prose h6 {
-    @apply text-sm font-medium mt-6 mb-2 tracking-wide;
-  }
-
-  /* Custom prose table styles */
-  .prose table {
-    @apply w-full border-collapse my-6;
-  }
-  .prose th {
-    @apply border border-border bg-muted/50 px-4 py-2 text-left font-bold;
-  }
-  .prose td {
-    @apply border border-border px-4 py-2;
-  }
-  .prose tr:hover {
-    @apply bg-muted/20;
-  }
-}
-
-html {
-  overscroll-behavior: none;
-}
-
-.disable-transitions * {
-  transition: none !important;
 }

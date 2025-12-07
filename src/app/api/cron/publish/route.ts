@@ -3,13 +3,48 @@ import { articles } from "@/db/schema";
 import { eq, lte, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
+import {
+  rateLimiter,
+  RATE_LIMITS,
+  getClientIp,
+} from "@/lib/security/rate-limiter";
+import {
+  logSuspiciousActivity,
+  logAdminAction,
+} from "@/lib/security/audit-logger";
 
 export async function GET(request: Request) {
-  // Verify cron secret if needed (optional for now, but recommended for production)
-  // const authHeader = request.headers.get("authorization");
-  // if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-  //   return new Response("Unauthorized", { status: 401 });
-  // }
+  const ip = getClientIp(request);
+
+  // Rate limiting
+  const { limited } = await rateLimiter.check(ip, RATE_LIMITS.CRON);
+  if (limited) {
+    logSuspiciousActivity(
+      "Rate limit exceeded on CRON endpoint",
+      undefined,
+      ip,
+      { endpoint: "/api/cron/publish" }
+    );
+    return new NextResponse("Too many requests", { status: 429 });
+  }
+
+  // Verify CRON secret
+  const authHeader = request.headers.get("authorization");
+  const cronSecret = process.env.CRON_SECRET;
+
+  if (!cronSecret) {
+    // If no CRON_SECRET is set, reject the request
+    console.error("CRON_SECRET not configured");
+    return new NextResponse("Service misconfigured", { status: 500 });
+  }
+
+  if (authHeader !== `Bearer ${cronSecret}`) {
+    logSuspiciousActivity("Unauthorized CRON access attempt", undefined, ip, {
+      endpoint: "/api/cron/publish",
+      authHeader: authHeader?.substring(0, 20),
+    });
+    return new NextResponse("Unauthorized", { status: 401 });
+  }
 
   try {
     const now = new Date();
@@ -19,10 +54,7 @@ export async function GET(request: Request) {
       .select()
       .from(articles)
       .where(
-        and(
-          eq(articles.status, "SCHEDULED"),
-          lte(articles.scheduledAt, now)
-        )
+        and(eq(articles.status, "SCHEDULED"), lte(articles.scheduledAt, now))
       );
 
     if (scheduledArticles.length === 0) {
@@ -36,18 +68,26 @@ export async function GET(request: Request) {
         .update(articles)
         .set({
           status: "PUBLISHED",
-          publishedAt: now, // Or use scheduledAt if we want to respect the exact time
+          publishedAt: now,
           updatedAt: now,
         })
         .where(eq(articles.id, article.id));
-      
+
       publishedIds.push(article.id);
     }
 
+    // Log admin action
+    logAdminAction(
+      "CRON_PUBLISH_ARTICLES",
+      "system",
+      {
+        articlesPublished: publishedIds.length,
+        articleIds: publishedIds,
+      },
+      ip
+    );
+
     revalidatePath("/admin/posts");
-    // Also revalidate public pages if necessary
-    // revalidatePath("/"); 
-    // revalidatePath("/blog");
 
     return NextResponse.json({
       message: `Published ${publishedIds.length} articles`,
@@ -56,7 +96,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Error publishing scheduled articles:", error);
     return NextResponse.json(
-      { error: "Internal Server Error" },
+      { error: "Failed to publish articles" },
       { status: 500 }
     );
   }

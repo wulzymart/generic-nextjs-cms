@@ -43,8 +43,16 @@ export async function getArticles({
     throw new Error("Unauthorized");
   }
 
-  const canListAll = await hasPermissionAdmin(session.user.id, "post", "list-all");
-  const canListOwn = await hasPermissionAdmin(session.user.id, "post", "list-own");
+  const canListAll = await hasPermissionAdmin(
+    session.user.id,
+    "post",
+    "list-all"
+  );
+  const canListOwn = await hasPermissionAdmin(
+    session.user.id,
+    "post",
+    "list-own"
+  );
 
   if (!canListAll && !canListOwn) {
     throw new Error("Forbidden");
@@ -90,21 +98,26 @@ export async function getArticles({
       })
       .from(articles)
       .leftJoin(user, eq(articles.authorId, user.id))
-      .innerJoin(schema.articleCategories, eq(articles.id, schema.articleCategories.articleId))
-      .where(and(...conditions, eq(schema.articleCategories.categoryId, categoryId)))
+      .innerJoin(
+        schema.articleCategories,
+        eq(articles.id, schema.articleCategories.articleId)
+      )
+      .where(
+        and(...conditions, eq(schema.articleCategories.categoryId, categoryId))
+      )
       .orderBy(desc(articles.createdAt))
       .limit(limit)
       .offset(offset);
-      
+
     const results = await baseQuery;
-    
+
     // We need to fetch categories for these articles separately or aggregate them
     // For simplicity in this list view, we might not show all categories or fetch them efficiently
     // Let's fetch the full article objects with relations using the IDs we found
-    const articleIds = results.map(r => r.article.id);
-    
+    const articleIds = results.map((r) => r.article.id);
+
     if (articleIds.length > 0) {
-       data = await db.query.articles.findMany({
+      data = await db.query.articles.findMany({
         where: (table, { inArray }) => inArray(table.id, articleIds),
         orderBy: [desc(articles.createdAt)],
         with: {
@@ -117,7 +130,7 @@ export async function getArticles({
           categories: {
             with: {
               category: true,
-              },
+            },
           },
         },
       });
@@ -128,11 +141,15 @@ export async function getArticles({
     const countResult = await db
       .select({ count: count() })
       .from(articles)
-      .innerJoin(schema.articleCategories, eq(articles.id, schema.articleCategories.articleId))
-      .where(and(...conditions, eq(schema.articleCategories.categoryId, categoryId)));
-      
-    total = countResult[0].count;
+      .innerJoin(
+        schema.articleCategories,
+        eq(articles.id, schema.articleCategories.articleId)
+      )
+      .where(
+        and(...conditions, eq(schema.articleCategories.categoryId, categoryId))
+      );
 
+    total = countResult[0].count;
   } else {
     // Standard query without category filter
     data = await db.query.articles.findMany({
@@ -159,7 +176,7 @@ export async function getArticles({
       .select({ count: count() })
       .from(articles)
       .where(and(...conditions));
-      
+
     total = totalResult[0].count;
   }
 
@@ -199,7 +216,11 @@ export async function getArticle(id: string) {
 
   const canRead = await hasPermissionAdmin(session.user.id, "post", "read");
   const isAuthor = article.authorId === session.user.id;
-  const canListAll = await hasPermissionAdmin(session.user.id, "post", "list-all");
+  const canListAll = await hasPermissionAdmin(
+    session.user.id,
+    "post",
+    "list-all"
+  );
 
   if (!canRead && !isAuthor && !canListAll) {
     throw new Error("Forbidden");
@@ -222,25 +243,39 @@ export async function createArticle(data: any) {
     throw new Error("Forbidden");
   }
 
+  // Validate and sanitize input
+  const { createArticleSchema } = await import("@/lib/security/validators");
+  const validatedData = createArticleSchema.parse(data);
+
   let status = "DRAFT";
   let workflowState = "DRAFT";
   let publishedAt = null;
   let scheduledAt = null;
   let submittedForReviewAt = null;
 
-  if (data.action === "PUBLISH") {
-    const canPublish = await hasPermissionAdmin(session.user.id, "post", "publish");
+  if (validatedData.action === "PUBLISH") {
+    const canPublish = await hasPermissionAdmin(
+      session.user.id,
+      "post",
+      "publish"
+    );
     if (!canPublish) throw new Error("Forbidden");
     status = "PUBLISHED";
     workflowState = "READY_FOR_PUBLISH";
     publishedAt = new Date();
-  } else if (data.action === "SCHEDULE") {
-    const canPublish = await hasPermissionAdmin(session.user.id, "post", "publish");
+  } else if (validatedData.action === "SCHEDULE") {
+    const canPublish = await hasPermissionAdmin(
+      session.user.id,
+      "post",
+      "publish"
+    );
     if (!canPublish) throw new Error("Forbidden");
     status = "SCHEDULED";
     workflowState = "READY_FOR_PUBLISH";
-    scheduledAt = data.scheduledAt;
-  } else if (data.action === "SUBMIT_REVIEW") {
+    scheduledAt = validatedData.scheduledAt
+      ? new Date(validatedData.scheduledAt)
+      : null;
+  } else if (validatedData.action === "SUBMIT_REVIEW") {
     workflowState = "IN_REVIEW";
     submittedForReviewAt = new Date();
   }
@@ -248,28 +283,30 @@ export async function createArticle(data: any) {
   const [newArticle] = await db
     .insert(articles)
     .values({
-      title: data.title,
-      slug: data.slug,
-      content: data.content,
-      excerpt: data.excerpt,
-      featuredImage: data.featuredImage,
+      title: validatedData.title,
+      slug: validatedData.slug,
+      content: validatedData.content,
+      excerpt: validatedData.excerpt || null,
+      featuredImage: validatedData.featuredImage || null,
       status: status as any,
       workflowState: workflowState as any,
       authorId: session.user.id,
       publishedAt,
       scheduledAt,
       submittedForReviewAt,
-      seoTitle: data.seoTitle,
-      seoDescription: data.seoDescription,
-      seoKeywords: data.seoKeywords ? data.seoKeywords.split(",").map((k: string) => k.trim()) : [],
-      ogImage: data.ogImage,
+      seoTitle: validatedData.seoTitle || null,
+      seoDescription: validatedData.seoDescription || null,
+      seoKeywords: validatedData.seoKeywords
+        ? validatedData.seoKeywords.split(",").map((k: string) => k.trim())
+        : [],
+      ogImage: validatedData.ogImage || null,
       versionNumber: 1,
     })
     .returning();
 
-  if (data.categoryIds && data.categoryIds.length > 0) {
+  if (validatedData.categoryIds && validatedData.categoryIds.length > 0) {
     await db.insert(schema.articleCategories).values(
-      data.categoryIds.map((catId: string) => ({
+      validatedData.categoryIds.map((catId: string) => ({
         articleId: newArticle.id,
         categoryId: catId,
       }))
@@ -280,7 +317,7 @@ export async function createArticle(data: any) {
   await db.insert(schema.versions).values({
     articleId: newArticle.id,
     versionNumber: 1,
-    content: data.content,
+    content: validatedData.content,
   });
 
   revalidatePath("/admin/posts");
@@ -297,8 +334,16 @@ export async function updateArticle(id: string, data: any) {
   }
 
   // Check permissions
-  const canUpdateAll = await hasPermissionAdmin(session.user.id, "post", "update-all");
-  const canUpdateOwn = await hasPermissionAdmin(session.user.id, "post", "update-own");
+  const canUpdateAll = await hasPermissionAdmin(
+    session.user.id,
+    "post",
+    "update-all"
+  );
+  const canUpdateOwn = await hasPermissionAdmin(
+    session.user.id,
+    "post",
+    "update-own"
+  );
 
   if (!canUpdateAll && !canUpdateOwn) {
     throw new Error("Forbidden");
@@ -316,30 +361,44 @@ export async function updateArticle(id: string, data: any) {
     throw new Error("Forbidden");
   }
 
+  // Validate and sanitize input
+  const { updateArticleSchema } = await import("@/lib/security/validators");
+  const validatedData = updateArticleSchema.parse({ ...data, id });
+
   let status = existingArticle.status;
   let workflowState = existingArticle.workflowState;
   let publishedAt = existingArticle.publishedAt;
   let scheduledAt = existingArticle.scheduledAt;
   let submittedForReviewAt = existingArticle.submittedForReviewAt;
 
-  if (data.action === "PUBLISH") {
-    const canPublish = await hasPermissionAdmin(session.user.id, "post", "publish");
+  if (validatedData.action === "PUBLISH") {
+    const canPublish = await hasPermissionAdmin(
+      session.user.id,
+      "post",
+      "publish"
+    );
     if (!canPublish) throw new Error("Forbidden");
     status = "PUBLISHED";
     workflowState = "READY_FOR_PUBLISH";
     publishedAt = new Date();
     scheduledAt = null; // Clear scheduled date if publishing now
-  } else if (data.action === "SCHEDULE") {
-    const canPublish = await hasPermissionAdmin(session.user.id, "post", "publish");
+  } else if (validatedData.action === "SCHEDULE") {
+    const canPublish = await hasPermissionAdmin(
+      session.user.id,
+      "post",
+      "publish"
+    );
     if (!canPublish) throw new Error("Forbidden");
     status = "SCHEDULED";
     workflowState = "READY_FOR_PUBLISH";
-    scheduledAt = data.scheduledAt;
+    scheduledAt = validatedData.scheduledAt
+      ? new Date(validatedData.scheduledAt)
+      : null;
     publishedAt = null; // Clear published date if scheduling
-  } else if (data.action === "SUBMIT_REVIEW") {
+  } else if (validatedData.action === "SUBMIT_REVIEW") {
     workflowState = "IN_REVIEW";
     submittedForReviewAt = new Date();
-  } else if (data.action === "DRAFT") {
+  } else if (validatedData.action === "DRAFT") {
     // If reverting to draft, we might want to keep publishedAt if it was already published?
     // For now, let's assume saving as draft doesn't unpublish unless explicitly requested (which we don't have a button for yet)
     // But if it was scheduled, and we save as draft, maybe we should keep it scheduled?
@@ -357,11 +416,11 @@ export async function updateArticle(id: string, data: any) {
   const [updatedArticle] = await db
     .update(articles)
     .set({
-      title: data.title,
-      slug: data.slug,
-      content: data.content,
-      excerpt: data.excerpt,
-      featuredImage: data.featuredImage,
+      title: validatedData.title,
+      slug: validatedData.slug,
+      content: validatedData.content,
+      excerpt: validatedData.excerpt || null,
+      featuredImage: validatedData.featuredImage || null,
       status: status as any,
       workflowState: workflowState as any,
       publishedAt,
@@ -369,21 +428,25 @@ export async function updateArticle(id: string, data: any) {
       submittedForReviewAt,
       updatedAt: new Date(),
       updatedBy: session.user.id,
-      seoTitle: data.seoTitle,
-      seoDescription: data.seoDescription,
-      seoKeywords: data.seoKeywords ? data.seoKeywords.split(",").map((k: string) => k.trim()) : [],
-      ogImage: data.ogImage,
+      seoTitle: validatedData.seoTitle || null,
+      seoDescription: validatedData.seoDescription || null,
+      seoKeywords: validatedData.seoKeywords
+        ? validatedData.seoKeywords.split(",").map((k: string) => k.trim())
+        : [],
+      ogImage: validatedData.ogImage || null,
       versionNumber: existingArticle.versionNumber + 1,
     })
     .where(eq(articles.id, id))
     .returning();
 
   // Sync categories: Delete all and re-insert
-  await db.delete(schema.articleCategories).where(eq(schema.articleCategories.articleId, id));
-  
-  if (data.categoryIds && data.categoryIds.length > 0) {
+  await db
+    .delete(schema.articleCategories)
+    .where(eq(schema.articleCategories.articleId, id));
+
+  if (validatedData.categoryIds && validatedData.categoryIds.length > 0) {
     await db.insert(schema.articleCategories).values(
-      data.categoryIds.map((catId: string) => ({
+      validatedData.categoryIds.map((catId: string) => ({
         articleId: id,
         categoryId: catId,
       }))
@@ -394,7 +457,7 @@ export async function updateArticle(id: string, data: any) {
   await db.insert(schema.versions).values({
     articleId: id,
     versionNumber: updatedArticle.versionNumber,
-    content: data.content,
+    content: validatedData.content,
   });
 
   revalidatePath("/admin/posts");

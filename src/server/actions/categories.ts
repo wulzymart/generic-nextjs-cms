@@ -58,17 +58,25 @@ export async function createCategory(data: any) {
     throw new Error("Unauthorized");
   }
 
-  const canCreate = await hasPermissionAdmin(session.user.id, "category", "create");
+  const canCreate = await hasPermissionAdmin(
+    session.user.id,
+    "category",
+    "create"
+  );
   if (!canCreate) {
     throw new Error("Forbidden");
   }
 
+  // Validate input
+  const { createCategorySchema } = await import("@/lib/security/validators");
+  const validatedData = createCategorySchema.parse(data);
+
   const [newCategory] = await db
     .insert(categories)
     .values({
-      name: data.name,
-      slug: data.slug,
-      description: data.description,
+      name: validatedData.name,
+      slug: validatedData.slug,
+      description: validatedData.description || null,
     })
     .returning();
 
@@ -85,17 +93,25 @@ export async function updateCategory(id: string, data: any) {
     throw new Error("Unauthorized");
   }
 
-  const canUpdate = await hasPermissionAdmin(session.user.id, "category", "update");
+  const canUpdate = await hasPermissionAdmin(
+    session.user.id,
+    "category",
+    "update"
+  );
   if (!canUpdate) {
     throw new Error("Forbidden");
   }
 
+  // Validate input
+  const { updateCategorySchema } = await import("@/lib/security/validators");
+  const validatedData = updateCategorySchema.parse({ ...data, id });
+
   const [updatedCategory] = await db
     .update(categories)
     .set({
-      name: data.name,
-      slug: data.slug,
-      description: data.description,
+      name: validatedData.name,
+      slug: validatedData.slug,
+      description: validatedData.description || null,
       updatedAt: new Date(),
     })
     .where(eq(categories.id, id))
@@ -114,7 +130,11 @@ export async function deleteCategory(id: string) {
     throw new Error("Unauthorized");
   }
 
-  const canDelete = await hasPermissionAdmin(session.user.id, "category", "delete");
+  const canDelete = await hasPermissionAdmin(
+    session.user.id,
+    "category",
+    "delete"
+  );
   if (!canDelete) {
     throw new Error("Forbidden");
   }
